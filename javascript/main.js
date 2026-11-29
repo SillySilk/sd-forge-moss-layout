@@ -55,6 +55,7 @@ onUiLoaded(() => {
     function saveLayout() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
+            updatePreview(); // the prompt under the canvas follows every change
             if (mlBlankLayout(state)) return; // the builder opens blank; that must not wipe the last session
             const items = state.items.map(({ label, caption, text, tags, palette, bbox }) => ({ label, caption, text, tags, palette, bbox }));
             storeSet(LAYOUT_KEY, JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items }));
@@ -199,7 +200,6 @@ onUiLoaded(() => {
 
     const canvasSection = h("div", { class: "ml-canvas" });
     const stage = h("div", { class: "ml-stage" });
-    canvasSection.appendChild(stage);
 
     // ----- side panel -----
 
@@ -260,21 +260,25 @@ onUiLoaded(() => {
     sumMeta.id = "ml-sum-meta";
     sumExtra.id = "ml-sum-extra";
 
-    const addBtn = h("button", { type: "button", class: "ml-add" }, ["Add Item"]);
     const clearBtn = h("button", { type: "button", class: "ml-clear" }, ["Clear All"]);
     const listEl = h("div", { class: "ml-list" });
     // undo / redo for the boxes
-    const undoBtn = h("button", { type: "button", class: "ml-undo", title: "Undo (Ctrl+Z)", disabled: "" }, ["\u21B6 Undo"]);
-    const redoBtn = h("button", { type: "button", class: "ml-redo", title: "Redo (Ctrl+Y)", disabled: "" }, ["\u21B7 Redo"]);
+    const undoBtn = h("button", { type: "button", class: "ml-undo", title: "Undo (Ctrl+Z)", "aria-label": "Undo", disabled: "" }, ["↶"]);
+    const redoBtn = h("button", { type: "button", class: "ml-redo", title: "Redo (Ctrl+Y)", "aria-label": "Redo", disabled: "" }, ["↷"]);
     // the builder opens blank; this brings back the layout saved before the page loaded
     const restoreBtn = h("button", { type: "button", class: "ml-restore", title: "Bring back the layout from your last session", disabled: "" }, ["Restore last session"]);
-    const listToolbar = h("div", { class: "ml-list-toolbar" }, [addBtn, clearBtn, undoBtn, redoBtn, restoreBtn]); // second from the bottom of the side panel
-    const listSection = h("div", { class: "ml-section ml-list-section" }, [listEl]);
 
     // the go buttons, large, with a small line under the label
     const sendT2I = h("button", { type: "button", class: "ml-send-t2i" }, [h("span", { class: "ml-send-label" }, ["Send to txt2img"]), h("span", { class: "ml-send-sub" }, ["pull the lever"])]);
     const sendI2I = h("button", { type: "button", class: "ml-send-i2i" }, [h("span", { class: "ml-send-label" }, ["Send to img2img"]), h("span", { class: "ml-send-sub" }, ["rework the plate"])]);
     const submitSection = h("div", { class: "ml-section ml-submit" }, [sendT2I, sendI2I]);
+
+    // one small row under the go buttons: a new box of each type, and undo / redo
+    const addCharBtn = h("button", { type: "button", class: "ml-add-char", title: "New character box: pick who goes in it", "aria-haspopup": "true", "aria-expanded": "false" }, ["+ Character ▾"]);
+    const addObjBtn = h("button", { type: "button", class: "ml-add-obj", title: "New object box" }, ["+ Object"]);
+    const addTextBtn = h("button", { type: "button", class: "ml-add-text", title: "New text box" }, ["+ Text"]);
+    const charPickMenu = h("div", { class: "ml-char-pick ml-hidden", role: "menu" });
+    const addBar = h("div", { class: "ml-addbar" }, [h("span", { class: "ml-addbar-label" }, ["Add box"]), addCharBtn, addObjBtn, addTextBtn, undoBtn, redoBtn, charPickMenu]);
 
     // ----- save / load -----
 
@@ -289,24 +293,11 @@ onUiLoaded(() => {
     const fromT2IBtn = h("button", { type: "button", class: "ml-from-t2i", title: "Use txt2img's finished image (the selected one, else the latest) as the reference image" }, ["From txt2img"]);
     const fromI2IBtn = h("button", { type: "button", class: "ml-from-i2i", title: "Use img2img's input image (the left one) as the reference image; if it is empty, img2img's result" }, ["From img2img"]);
     const imageOpacity = h("input", { type: "range", class: "ml-image-opacity", min: "0", max: "100", step: "1", value: "100", disabled: "", title: "Image opacity (preview only)" });
-    // Save/Load split into Prompt (beside Resolution) and Reference image (full width below)
-    const promptSection = h("div", { class: "ml-section ml-save ml-prompt-size" }, [
-        h("div", { class: "ml-section-title" }, ["Prompt & size"]), // resolution folded in here
-        h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn, saveJsonBtn, loadJsonBtn]), // + From txt2img
-        promptMsg,
-        ...resolutionRows,
-    ]);
-    const imageSection = h("div", { class: "ml-section ml-save ml-image" }, [
-        h("div", { class: "ml-section-title" }, ["Reference image"]),
-        h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
-        h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
-        h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
-    ]);
 
     const dialogInput = h("textarea", { class: "ml-dialog-input", placeholder: "Compiled Prompt or Layout Draft", spellcheck: "false" });
     const dialogWidth = h("input", { type: "number", min: "16", step: "16", class: "ml-dialog-width" });
     const dialogHeight = h("input", { type: "number", min: "16", step: "16", class: "ml-dialog-height" });
-    const dialogClose = h("button", { type: "button", class: "ml-dialog-close", title: "Close" }, ["\u00D7"]);
+    const dialogClose = h("button", { type: "button", class: "ml-dialog-close", title: "Close" }, ["×"]);
     const dialogLoad = h("button", { type: "button", class: "ml-dialog-load" }, ["Load"]);
     const modal = h("div", { class: "ml-modal ml-hidden" }, [
         h("div", { class: "ml-dialog" }, [
@@ -320,33 +311,30 @@ onUiLoaded(() => {
     imageInput.style.display = "none";
 
     // ----- characters -----
-    // saved characters live in .jbcast files on the server (scripts/builder.py); Add puts
-    // "(ABBR) Full name, description" into the Summary caption (javascript/characters.js)
+    // saved characters live in .jbcast files on the server (scripts/moss_layout.py); the Cast tab shows
+    // the open file as cards. A box names a character by "(ABBR)"; the Summary caption says who that is.
 
     const CHAR_API = "/moss_layout/characters";
-    const charFileSelect = h("select", { class: "ml-char-file", title: "Character file" });
+    const charFileSelect = h("select", { class: "ml-char-file", title: "Character file", "aria-label": "Character file" });
     const charNewFileBtn = h("button", { type: "button", class: "ml-char-new" }, ["New file"]);
     const charImportBtn = h("button", { type: "button", class: "ml-char-import", title: "Copy a .jbcast file into the character folder" }, ["Import…"]);
     const charImportInput = h("input", { type: "file", accept: ".jbcast", class: "ml-file" });
     charImportInput.style.display = "none";
     // delete the selected character file (moved to characters/deleted/); examples can't be deleted
-    const charFileTrash = h("button", { type: "button", class: "ml-char-file-trash", title: "Delete this character file" });
+    const charFileTrash = h("button", { type: "button", class: "ml-char-file-trash", title: "Delete this character file", "aria-label": "Delete this character file" });
     charFileTrash.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
-    const charSelect = h("select", { class: "ml-char-select", title: "Saved characters" });
-    const charAddBtn = h("button", { type: "button", class: "ml-char-add" }, ["Add to caption"]);
-    const charBoxBtn = h("button", { type: "button", class: "ml-char-box", title: "Put (ABBR) in the selected box's caption, and the character's line in the Summary caption" }, ["Add to box"]);
-    const charAbbr = h("input", { type: "text", class: "ml-char-abbr", maxlength: "5", placeholder: "LS" });
-    const charName = h("input", { type: "text", class: "ml-char-name", placeholder: "Full name" });
-    const charDesc = h("textarea", { class: "ml-char-desc", rows: "2", placeholder: "Description" });
+    const charAllBtn = h("button", { type: "button", class: "ml-char-all", title: "Put every character of this list in the Summary caption (skips anyone already there)" }, ["All cast → main caption"]);
+    const charCards = h("div", { class: "ml-char-cards" });
+    const charAbbr = h("input", { type: "text", class: "ml-char-abbr", maxlength: "5", placeholder: "LS", "aria-label": "Abbreviation" });
+    const charName = h("input", { type: "text", class: "ml-char-name", placeholder: "Full name", "aria-label": "Full name" });
+    const charDesc = h("textarea", { class: "ml-char-desc", rows: "2", placeholder: "Description", "aria-label": "Description" });
     const charSaveBtn = h("button", { type: "button", class: "ml-char-save" }, ["Save"]);
-    // blanks the fields for a new character, so adding one doesn't mean overwriting the shown one first
-    const charNewCharBtn = h("button", { type: "button", class: "ml-char-new-char", title: "Clear the fields to enter a new character, then Save" }, ["+ Add character"]);
+    const charCancelBtn = h("button", { type: "button", class: "ml-char-cancel" }, ["Cancel"]);
     const charDeleteBtn = h("button", { type: "button", class: "ml-char-delete" }, ["Delete"]);
+    const charNewCharBtn = h("button", { type: "button", class: "ml-char-new-char", title: "Type a new character into this list" }, ["+ New character"]);
     const charMsg = h("div", { class: "ml-char-msg" });
-    const charFoldBtn = h("button", { type: "button", class: "ml-char-fold", title: "Show or hide the character editor" });
-    // two inner panels: using a character in the prompt vs editing the saved roster
-    // Advanced = the character's MOSS tags and palette; "Add to box" copies them into the box
+    // Advanced = the character's MOSS tags and palette; a new box gets them too
     const charTags = chipEditor([], () => {});
     const charPalette = paletteEditor([], () => {});
     const charAdvBtn = h("button", { type: "button", class: "ml-char-adv-btn", "aria-expanded": "false" });
@@ -358,32 +346,22 @@ onUiLoaded(() => {
     function setAdvOpen(open) {
         charAdvBody.classList.toggle("ml-hidden", !open);
         charAdvBtn.setAttribute("aria-expanded", String(open));
-        charAdvBtn.textContent = `${open ? "▾" : "▸"} Advanced`;
+        charAdvBtn.textContent = `${open ? "▾" : "▸"} Tags & palette`;
         storeSet("ml-char-adv-open", open ? "1" : "0");
     }
     charAdvBtn.addEventListener("click", () => setAdvOpen(charAdvBody.classList.contains("ml-hidden")));
-    const charEditor = h("div", { class: "ml-subpanel ml-char-editor" }, [
-        h("div", { class: "ml-subpanel-title" }, ["Edit roster"]),
-        h("div", { class: "ml-row" }, [h("label", {}, ["Abbrev"]), charAbbr, h("label", {}, ["Name"]), charName]),
+    const charEditTitle = h("div", { class: "ml-char-edit-title" });
+    // the editor takes the place of the card being edited (or sits on top for a new character)
+    const charEditor = h("div", { class: "ml-char-editor" }, [
+        charEditTitle,
+        h("div", { class: "ml-row" }, [charAbbr, charName]),
         charDesc,
         charAdv,
-        h("div", { class: "ml-row ml-char-actions" }, [charSaveBtn, charDeleteBtn]),
-    ]);
-    const charactersSection = h("div", { class: "ml-section ml-chars" }, [
-        // New file / Import sit in the section's title row, beside the Edit fold
-        h("div", { class: "ml-section-title" }, ["Character roster", h("span", { class: "ml-char-title-btns" }, [charNewFileBtn, charImportBtn, charFoldBtn])]),
-        h("div", { class: "ml-subpanel ml-char-use" }, [
-            h("div", { class: "ml-subpanel-title" }, ["Add to prompt"]),
-            h("div", { class: "ml-row" }, [charFileSelect, charFileTrash]),
-            h("div", { class: "ml-row" }, [charSelect]), // the name gets the full width
-            h("div", { class: "ml-row" }, [charAddBtn, charBoxBtn]),
-            h("div", { class: "ml-row" }, [charNewCharBtn]), // under the character dropdown, visible while the editor is folded
-        ]),
-        charEditor,
-        charMsg,
+        h("div", { class: "ml-row ml-char-actions" }, [charSaveBtn, charCancelBtn, charDeleteBtn]),
     ]);
 
     const charState = { file: null, example: false, characters: [] };
+    let editingAbbr = null; // null: no editor; "": a new character; else the abbreviation being edited
 
     function storeGet(key) {
         try {
@@ -423,73 +401,120 @@ onUiLoaded(() => {
         return data;
     }
 
-    function setFolded(folded) {
-        charEditor.classList.toggle("ml-hidden", folded);
-        charFoldBtn.textContent = folded ? "Edit ▸" : "Edit ▾";
-        storeSet("ml-char-folded", folded ? "1" : "0");
+    const sortedCharacters = () => [...charState.characters].sort((a, b) => a.abbr.localeCompare(b.abbr, undefined, { sensitivity: "base" }));
+
+    // the item numbers ("#2") of the boxes whose caption names the character
+    function boxesWith(c) {
+        const nums = [];
+        state.items.forEach((it, i) => {
+            if (mlCaptionHas(it.caption, c.abbr)) nums.push(i + 1);
+        });
+        return nums;
     }
 
-    function renderCharacters(selectAbbr) {
-        const sorted = [...charState.characters].sort((a, b) => a.abbr.localeCompare(b.abbr, undefined, { sensitivity: "base" }));
-        charSelect.textContent = "";
-        if (!sorted.length) charSelect.appendChild(h("option", { value: "" }, [charState.file ? "(no characters yet)" : "(choose a character list first)"]));
-        for (const c of sorted) charSelect.appendChild(h("option", { value: c.abbr }, [`${c.abbr} — ${c.name}`]));
-        if (selectAbbr && sorted.some((c) => c.abbr === selectAbbr)) charSelect.value = selectAbbr;
-        charAddBtn.disabled = !sorted.length;
-        charSaveBtn.disabled = charState.example || !charState.file;
-        charNewCharBtn.disabled = charState.example || !charState.file;
-        charDeleteBtn.disabled = charState.example || !charState.file || !sorted.length;
-        charFileTrash.disabled = charState.example || !charState.file;
-        charFileTrash.title = charState.example ? "Examples can't be deleted" : "Delete this character file";
-        if (charState.example) charMessage("Examples are read-only. Use New file to make your own.");
-        fillEditor();
-    }
-
-    function selectedCharacter() {
-        return charState.characters.find((c) => c.abbr === charSelect.value) || null;
-    }
-
-    function fillEditor() {
-        const c = selectedCharacter();
+    function fillEditor(c) {
         charAbbr.value = c ? c.abbr : "";
         charName.value = c ? c.name : "";
         charDesc.value = c ? c.description : "";
         charTags.set(c?.tags || []);
         charPalette.set(c?.palette || []);
-        autoGrow(charDesc);
+        charEditTitle.textContent = c ? `Editing · ${c.name}` : "New character";
+        charDeleteBtn.classList.toggle("ml-hidden", !c);
+        requestAnimationFrame(() => autoGrow(charDesc));
     }
 
-    function applyFile(data, selectAbbr) {
+    function openEditor(c) {
+        editingAbbr = c ? c.abbr : "";
+        fillEditor(c);
+        renderCastCards();
+        (c ? charName : charAbbr).focus();
+    }
+
+    function closeEditor() {
+        editingAbbr = null;
+        renderCastCards();
+    }
+
+    function castCard(c) {
+        const inBoxes = boxesWith(c);
+        const newBox = h("button", { type: "button", class: "ml-cast-newbox", title: `New box with (${c.abbr}) in it` }, ["+ Box"]);
+        newBox.addEventListener("click", () => addBox("character", c));
+        const into = h("button", { type: "button", class: "ml-cast-into", title: `Put (${c.abbr}) in the box selected on the canvas` }, ["Into box"]);
+        into.addEventListener("click", () => putInSelectedBox(c, into));
+        const toCaption = h("button", { type: "button", class: "ml-cast-caption", title: "Only add the character's line to the Summary caption" }, ["Caption"]);
+        toCaption.addEventListener("click", () => {
+            charMessage(addCharacterLine(c) ? `Added (${c.abbr}) to the caption.` : `(${c.abbr}) is already in the caption.`);
+            if (!mlCaptionHas(sumCaption.value, c.abbr)) flash(toCaption);
+        });
+        const edit = h("button", { type: "button", class: "ml-cast-edit", title: "Edit this character" }, ["Edit"]);
+        edit.addEventListener("click", () => openEditor(c));
+        if (charState.example) edit.classList.add("ml-hidden");
+        const swatches = (c.palette || []).map((hex) => h("span", { class: "ml-cast-swatch", style: { background: hex }, title: hex }));
+        const tags = (c.tags || []).map((t) => h("span", { class: "ml-cast-tag" }, [t]));
+        return h("div", { class: `ml-cast-card${inBoxes.length ? " ml-cast-in" : ""}` }, [
+            h("span", { class: "ml-cast-disc", "aria-hidden": "true" }, [c.abbr]),
+            h("div", { class: "ml-cast-body" }, [
+                h("div", { class: "ml-cast-top" }, [
+                    h("span", { class: "ml-cast-name" }, [c.name]),
+                    inBoxes.length ? h("span", { class: "ml-cast-where" }, [`in box ${inBoxes.map((n) => `#${n}`).join(", ")}`]) : null,
+                ]),
+                c.description ? h("div", { class: "ml-cast-desc" }, [c.description]) : null,
+                tags.length || swatches.length ? h("div", { class: "ml-cast-meta" }, [...tags, ...swatches]) : null,
+                h("div", { class: "ml-cast-btns" }, [newBox, into, toCaption, edit]),
+            ]),
+        ]);
+    }
+
+    function renderCastCards() {
+        charCards.textContent = "";
+        const sorted = sortedCharacters();
+        if (editingAbbr === "") charCards.appendChild(charEditor);
+        for (const c of sorted) charCards.appendChild(editingAbbr === c.abbr ? charEditor : castCard(c));
+        if (!sorted.length && editingAbbr !== "") {
+            charCards.appendChild(h("div", { class: "ml-cast-empty" }, [charState.file ? "No characters in this list yet." : "Choose a character list above."]));
+        }
+        const ro = charState.example || !charState.file;
+        charNewCharBtn.disabled = ro;
+        charAllBtn.disabled = !sorted.length;
+        charSaveBtn.disabled = ro;
+        charFileTrash.disabled = ro;
+        charFileTrash.title = charState.example ? "Examples can't be deleted" : "Delete this character file";
+    }
+
+    function applyFile(data) {
         charState.file = data.name;
         charState.example = data.example;
         charState.characters = data.characters;
         charFileSelect.value = data.name;
-        renderCharacters(selectAbbr);
+        if (editingAbbr && !data.characters.some((c) => c.abbr === editingAbbr)) editingAbbr = null;
+        renderCastCards();
+        if (charState.example) charMessage("Examples are read-only. Use New file to make your own.");
     }
 
     async function openCharFile(name) {
         charMessage("");
+        editingAbbr = null;
         try {
             applyFile(await charRequest(`/file?name=${encodeURIComponent(name)}`));
         } catch (e) {
             charState.file = name;
             charState.example = false;
             charState.characters = [];
-            renderCharacters();
-            charSaveBtn.disabled = charDeleteBtn.disabled = true;
+            renderCastCards();
             charFileTrash.disabled = false; // a damaged file can still be deleted
+            charNewCharBtn.disabled = true;
             charMessage(e.message, true);
         }
     }
 
-    // no list is open until one is picked (the builder used to reopen the last one)
     function closeCharFile() {
         charMessage("");
+        editingAbbr = null;
         charState.file = null;
         charState.example = false;
         charState.characters = [];
         charFileSelect.value = "";
-        renderCharacters();
+        renderCastCards();
     }
 
     async function loadCharFiles(selectName) {
@@ -499,14 +524,13 @@ onUiLoaded(() => {
             charFileSelect.appendChild(h("option", { value: "" }, ["Choose character list"]));
             for (const f of files) charFileSelect.appendChild(h("option", { value: f }, [f]));
             if (!files.length) {
-                charState.file = null;
-                charState.characters = [];
-                renderCharacters();
+                closeCharFile();
                 charFileTrash.disabled = true;
                 charMessage("No character files. Use New file.", true);
                 return;
             }
-            if (selectName && files.includes(selectName)) await openCharFile(selectName); // just made, imported or saved
+            // no list is open until one is picked, so no personal names show on a fresh page
+            if (selectName && files.includes(selectName)) await openCharFile(selectName); // just made or imported
             else closeCharFile();
         } catch (e) {
             charMessage(e.message, true);
@@ -514,83 +538,63 @@ onUiLoaded(() => {
     }
 
     charFileSelect.addEventListener("change", () => (charFileSelect.value ? openCharFile(charFileSelect.value) : closeCharFile()));
-    charSelect.addEventListener("change", fillEditor);
     charNewCharBtn.addEventListener("click", () => {
-        setFolded(false); // the fields live in the editor
-        charAbbr.value = "";
-        charName.value = "";
-        charDesc.value = "";
-        charTags.set([]);
-        charPalette.set([]);
-        autoGrow(charDesc);
+        openEditor(null);
         charMessage("Type the new character, then Save.");
-        charAbbr.focus();
     });
-    charFoldBtn.addEventListener("click", () => setFolded(!charEditor.classList.contains("ml-hidden")));
+    charCancelBtn.addEventListener("click", () => {
+        charMessage("");
+        closeEditor();
+    });
 
-    charAddBtn.addEventListener("click", () => {
-        const c = selectedCharacter();
-        const next = c && mlAppendCharacter(sumCaption.value, c);
-        if (!next) {
-            flash(charAddBtn);
-            if (c) charMessage(`(${c.abbr}) is already in the caption.`);
-            return;
-        }
-        sumCaption.value = next;
-        state.summary.caption = next;
+    // the character's line joins the Summary caption; true if it was added
+    function addCharacterLine(c) {
+        const sumNext = mlAppendCharacter(sumCaption.value, c);
+        if (!sumNext) return false;
+        sumCaption.value = sumNext;
+        state.summary.caption = sumNext;
         autoGrow(sumCaption);
         saveLayout();
-        charMessage(`Added (${c.abbr}) to the caption.`);
+        return true;
+    }
+
+    charAllBtn.addEventListener("click", () => {
+        const added = sortedCharacters().filter((c) => addCharacterLine(c));
+        if (added.length) charMessage(`Added ${added.map((c) => `(${c.abbr})`).join(" ")} to the main caption.`);
+        else charMessage("Everyone in this list is already in the main caption.");
     });
 
-    // the box names the character by "(ABBR)"; the Summary caption says who that is
-    charBoxBtn.addEventListener("click", () => {
-        const c = selectedCharacter();
+    // "(ABBR)" into the selected box, with the character's tags and palette, and its line in the Summary caption
+    function putInSelectedBox(c, button) {
         const item = state.items.find((it) => it.id === selectedId);
-        if (!c || !item) {
-            flash(charBoxBtn);
-            if (c) charMessage("Click a box on the canvas first.", true);
+        if (!item) {
+            flash(button);
+            charMessage("Click a box on the canvas first, or use + Box.", true);
             return;
         }
         const n = state.items.indexOf(item) + 1;
         const boxNext = mlAddAbbr(item.caption, c.abbr);
-        if (boxNext !== null) {
-            item.caption = boxNext;
-            const row = listRefs.get(item.id);
-            if (row) {
-                row.captionInput.value = boxNext;
-                autoGrow(row.captionInput);
-            }
-            const box = canvasRefs.get(item.id);
-            if (box) box.caption.value = boxNext;
-            recordHistory();
-        }
-        // the character's tags and palette join the box's (no repeats)
         const tagsNext = mlMergeList(item.tags, c.tags || [], ML_MAX_TAGS);
         const palNext = mlMergeList(item.palette, c.palette || [], ML_MAX_COLOURS);
         const listsChanged = tagsNext.length !== item.tags.length || palNext.length !== item.palette.length;
-        if (listsChanged) {
-            item.tags = tagsNext;
-            item.palette = palNext;
-            renderList();
-            recordHistory(); // its own undo step after the caption one
-        }
-        const sumNext = mlAppendCharacter(sumCaption.value, c);
-        if (sumNext) {
-            sumCaption.value = sumNext;
-            state.summary.caption = sumNext;
-            autoGrow(sumCaption);
-            saveLayout();
-        }
-        if (boxNext === null && !sumNext && !listsChanged) charMessage(`(${c.abbr}) is already in box #${n} and the caption.`);
-        else charMessage(`Added (${c.abbr}) to box #${n}${sumNext ? " and its line to the caption" : ""}.`);
-    });
+        const labelChanged = item.label !== "character";
+        if (boxNext !== null) item.caption = boxNext;
+        item.tags = tagsNext;
+        item.palette = palNext;
+        item.label = "character";
+        if (boxNext !== null || listsChanged || labelChanged) renderAll(); // one undo step
+        const lineAdded = addCharacterLine(c);
+        if (boxNext === null && !lineAdded && !listsChanged && !labelChanged) charMessage(`(${c.abbr}) is already in box #${n} and the caption.`);
+        else charMessage(`Added (${c.abbr}) to box #${n}${lineAdded ? " and its line to the caption" : ""}.`);
+    }
 
     charSaveBtn.addEventListener("click", async () => {
         try {
-            const data = await charRequest("/save", { name: charState.file, abbr: charAbbr.value, full_name: charName.value, description: charDesc.value, tags: charTags.get(), palette: charPalette.get() }); // + tags/palette
-            applyFile(data, charAbbr.value.trim());
-            charMessage(`Saved ${charAbbr.value.trim()} to ${data.name}.`);
+            const data = await charRequest("/save", { name: charState.file, abbr: charAbbr.value, full_name: charName.value, description: charDesc.value, tags: charTags.get(), palette: charPalette.get() });
+            const abbr = charAbbr.value.trim();
+            editingAbbr = null;
+            applyFile(data);
+            charMessage(`Saved ${abbr} to ${data.name}.`);
         } catch (e) {
             flash(charSaveBtn);
             charMessage(e.message, true);
@@ -598,9 +602,10 @@ onUiLoaded(() => {
     });
 
     charDeleteBtn.addEventListener("click", async () => {
-        const abbr = charAbbr.value.trim();
+        const abbr = editingAbbr;
         if (!abbr || !window.confirm(`Delete ${abbr} from ${charState.file}?`)) return;
         try {
+            editingAbbr = null;
             applyFile(await charRequest("/delete", { name: charState.file, abbr }));
             charMessage(`Deleted ${abbr}.`);
         } catch (e) {
@@ -653,13 +658,203 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         }
     });
 
-    // workflow order: go buttons, Summary, the boxes and who is in them, then the rarely used parts
-    const objectsSection = h("div", { class: "ml-section ml-objects" }, [
-        h("div", { class: "ml-section-title ml-ornate" }, ["Objects & Characters"]),
-        listSection,
-        charactersSection,
+    // ----- + Character: pick who goes in the new box -----
+
+    function closeCharPick() {
+        charPickMenu.classList.add("ml-hidden");
+        addCharBtn.setAttribute("aria-expanded", "false");
+    }
+
+    function openCharPick() {
+        charPickMenu.textContent = "";
+        const sorted = sortedCharacters();
+        charPickMenu.appendChild(h("div", { class: "ml-char-pick-title" }, [charState.file ? "Who goes in the new box?" : "No character list open"]));
+        for (const c of sorted) {
+            const where = boxesWith(c);
+            charPickMenu.appendChild(
+                h("button", { type: "button", class: "ml-char-pick-item", role: "menuitem", onclick: () => (closeCharPick(), addBox("character", c)) }, [
+                    h("span", { class: "ml-cast-disc ml-cast-disc-sm", "aria-hidden": "true" }, [c.abbr]),
+                    h("span", { class: "ml-char-pick-name" }, [c.name]),
+                    where.length ? h("span", { class: "ml-char-pick-where" }, [`in #${where.join(", #")}`]) : null,
+                ]),
+            );
+        }
+        if (!charState.file) {
+            charPickMenu.appendChild(h("button", { type: "button", class: "ml-char-pick-item", role: "menuitem", onclick: () => (closeCharPick(), showTab("cast")) }, ["Open a list in the Cast tab"]));
+        }
+        charPickMenu.appendChild(h("div", { class: "ml-char-pick-sep" }));
+        charPickMenu.appendChild(h("button", { type: "button", class: "ml-char-pick-item ml-char-pick-empty", role: "menuitem", onclick: () => (closeCharPick(), addBox("character")) }, ["Empty character box"]));
+        charPickMenu.classList.remove("ml-hidden");
+        addCharBtn.setAttribute("aria-expanded", "true");
+        charPickMenu.querySelector("button")?.focus();
+    }
+
+    addCharBtn.addEventListener("click", () => (charPickMenu.classList.contains("ml-hidden") ? openCharPick() : closeCharPick()));
+    document.addEventListener("pointerdown", (ev) => {
+        if (!charPickMenu.classList.contains("ml-hidden") && !addBar.contains(ev.target)) closeCharPick();
+    });
+    addObjBtn.addEventListener("click", () => addBox("object"));
+    addTextBtn.addEventListener("click", () => addBox("text"));
+
+    // ----- tabs under the Summary -----
+
+    const TABS = [
+        ["boxes", "Boxes"],
+        ["cast", "Cast"],
+        ["image", "Image & size"],
+        ["files", "Files"],
+    ];
+    const boxesCount = h("span", { class: "ml-tab-count" });
+    const tabButtons = new Map();
+    const tabPanels = new Map();
+    const tabBar = h("div", { class: "ml-tabs", role: "tablist" });
+    for (const [key, label] of TABS) {
+        const btn = h("button", { type: "button", class: "ml-tab", role: "tab", id: `ml-tab-${key}`, "aria-controls": `ml-panel-${key}`, "aria-selected": "false" }, [label, key === "boxes" ? boxesCount : null]);
+        btn.addEventListener("click", () => showTab(key));
+        tabButtons.set(key, btn);
+        tabBar.appendChild(btn);
+    }
+
+    function showTab(key) {
+        if (!tabPanels.has(key)) key = "boxes";
+        for (const [k, btn] of tabButtons) {
+            btn.setAttribute("aria-selected", String(k === key));
+            btn.classList.toggle("ml-tab-on", k === key);
+            tabPanels.get(k).classList.toggle("ml-hidden", k !== key);
+        }
+        storeSet("ml-side-tab", key);
+    }
+
+    const panel = (key, children) => {
+        const el = h("div", { class: `ml-tabpanel ml-tabpanel-${key}`, role: "tabpanel", id: `ml-panel-${key}`, "aria-labelledby": `ml-tab-${key}` }, children);
+        tabPanels.set(key, el);
+        return el;
+    };
+
+    const boxesPanel = panel("boxes", [h("div", { class: "ml-row ml-boxes-head" }, [h("span", { class: "ml-hint" }, ["Edit a box here or on the canvas."]), clearBtn]), listEl]);
+    const castPanel = panel("cast", [
+        h("div", { class: "ml-row ml-cast-files" }, [charFileSelect, charFileTrash, charNewFileBtn, charImportBtn]),
+        charAllBtn,
+        charMsg,
+        charCards,
+        charNewCharBtn,
     ]);
-    const side = h("div", { class: "ml-side" }, [submitSection, summarySection, objectsSection, imageSection, listToolbar, promptSection]); // box toolbar second from the bottom
+    const imagePanel = panel("image", [
+        h("div", { class: "ml-subhead" }, ["Reference image"]),
+        h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
+        h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
+        h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
+        h("div", { class: "ml-subhead" }, ["Size"]),
+        ...resolutionRows,
+    ]);
+    const filesPanel = panel("files", [
+        h("div", { class: "ml-subhead" }, ["Scenes"]),
+        h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
+        h("div", { class: "ml-subhead" }, ["Prompts"]),
+        h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn]),
+        h("div", { class: "ml-subhead" }, ["Session"]),
+        h("div", { class: "ml-row" }, [restoreBtn]),
+        promptMsg,
+    ]);
+    const tabsSection = h("div", { class: "ml-section ml-tabs-section" }, [tabBar, boxesPanel, castPanel, imagePanel, filesPanel]);
+
+    // workflow order: go buttons, add a box, Summary (used on every image), then the tabs
+    const side = h("div", { class: "ml-side" }, [submitSection, addBar, summarySection, tabsSection]);
+
+    // ----- bronze knotwork (Solomon's knots) around the canvas and down the gutter -----
+
+    const fromHtml = (html) => {
+        const t = document.createElement("template");
+        t.innerHTML = html.trim();
+        return t.content.firstElementChild;
+    };
+    const strand = (shape, body, hi) =>
+        [["#0e0d0b", 12], ["#4a300a", 9], [body, 6], [hi, 1.4, ' opacity=".7"']]
+            .map(([c, w, extra = ""]) => `<rect ${shape} rx="14" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`)
+            .join("");
+    const L1 = 'x="-30" y="-14" width="60" height="28"';
+    const L2 = 'x="-14" y="-30" width="28" height="60"';
+    const knotBody = '<use href="#ml-knot-l1"/><use href="#ml-knot-l2"/><use href="#ml-knot-l1" clip-path="url(#ml-knot-over)"/>';
+    const knotSprite = fromHtml(`<svg class="ml-knot-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+        <clipPath id="ml-knot-over"><rect x="4" y="-24" width="20" height="20"/><rect x="-24" y="4" width="20" height="20"/></clipPath>
+        <g id="ml-knot-l1">${strand(L1, "#b9822f", "#f0c060")}</g>
+        <g id="ml-knot-l2">${strand(L2, "#a8722a", "#e0a94a")}</g>
+        <symbol id="ml-knot" viewBox="-40 -40 80 80">${knotBody}<circle r="2.4" fill="#f0c060"/></symbol>
+        <symbol id="ml-knot-d" viewBox="-40 -40 80 80"><g transform="rotate(45)">${knotBody}</g><circle r="2.4" fill="#f0c060"/></symbol>
+    </defs></svg>`);
+    const knot = (cls, diamond = true) => fromHtml(`<svg class="ml-knot ${cls}" aria-hidden="true" focusable="false"><use href="#ml-knot${diamond ? "-d" : ""}"/></svg>`);
+
+    // the stage sits in a bronze frame; zooming and panning stay inside it
+    const frame = h("div", { class: "ml-frame" }, [stage]);
+    const frameWrap = h("div", { class: "ml-frame-wrap" }, [frame, knot("ml-knot-tl"), knot("ml-knot-tr"), knot("ml-knot-bl"), knot("ml-knot-br"), knot("ml-knot-bc", false)]);
+    const gutter = h("div", { class: "ml-gutter", "aria-hidden": "true" }, [h("div", { class: "ml-gutter-cord" }), knot("ml-knot-g1"), knot("ml-knot-g2", false), knot("ml-knot-g3")]);
+
+    // ----- the prompt, compiled live, in the space the canvas leaves below it -----
+
+    const previewText = h("pre", { class: "ml-preview-text" });
+    const previewRaw = h("button", { type: "button", class: "ml-preview-raw", "aria-pressed": "false", title: "Show the layout as JSON instead" }, ["Raw JSON"]);
+    const previewCopy = h("button", { type: "button", class: "ml-preview-copy", title: "Copy the prompt as it is sent" }, ["Copy"]);
+    const previewFold = h("button", { type: "button", class: "ml-preview-fold", "aria-expanded": "true" });
+    const previewPanel = h("section", { class: "ml-preview" }, [
+        h("div", { class: "ml-preview-head" }, [
+            h("h2", { class: "ml-preview-title" }, ["The Prompt"]),
+            h("span", { class: "ml-preview-sub" }, ["compiled · updates as you draw"]),
+            h("span", { class: "ml-preview-btns" }, [previewRaw, previewCopy, previewFold]),
+        ]),
+        previewText,
+    ]);
+    let previewOpen = storeGet("ml-preview-open") !== "0";
+    let previewIsRaw = false;
+    let previewSendable = ""; // what Copy puts on the clipboard; "" while the prompt doesn't compile
+
+    function setPreviewOpen(open) {
+        previewOpen = open;
+        previewPanel.classList.toggle("ml-preview-closed", !open);
+        previewFold.setAttribute("aria-expanded", String(open));
+        previewFold.textContent = open ? "Hide ▾" : "Show ▸";
+        storeSet("ml-preview-open", open ? "1" : "0");
+        fitStage();
+    }
+
+    function updatePreview() {
+        if (previewIsRaw) {
+            previewText.textContent = JSON.stringify(buildJson(), null, 2);
+            previewText.classList.remove("ml-preview-wait");
+            previewSendable = previewText.textContent;
+            return;
+        }
+        try {
+            let prompt = mlCompilePrompt(JSON.stringify(buildJson()));
+            if (state.summary.extra.trim() !== "") prompt += "\n" + state.summary.extra;
+            previewText.textContent = prompt;
+            previewText.classList.remove("ml-preview-wait");
+            previewSendable = prompt.replaceAll("\n", " ");
+        } catch (e) {
+            previewText.textContent = `Not ready yet: ${e.message}`;
+            previewText.classList.add("ml-preview-wait");
+            previewSendable = "";
+        }
+    }
+
+    previewRaw.addEventListener("click", () => {
+        previewIsRaw = !previewIsRaw;
+        previewRaw.setAttribute("aria-pressed", String(previewIsRaw));
+        updatePreview();
+    });
+    previewCopy.addEventListener("click", async () => {
+        if (!previewSendable) return flash(previewCopy);
+        try {
+            await navigator.clipboard.writeText(previewSendable);
+            previewCopy.textContent = "Copied";
+            setTimeout(() => (previewCopy.textContent = "Copy"), 1200);
+        } catch {
+            flash(previewCopy);
+        }
+    });
+    previewFold.addEventListener("click", () => setPreviewOpen(!previewOpen));
+
+    canvasSection.append(frameWrap, previewPanel);
+
     // LoRA picker, mirroring the txt2img LoRA tab's cards
     const loraSearch = h("input", { type: "text", class: "ml-lora-search", placeholder: "Search..." });
     const loraFolder = h("select", { class: "ml-lora-folder", title: "Active Lora folder" });
@@ -680,7 +875,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const SCENE_API = "/moss_layout/scenes";
     let currentScene = ""; // path of the last scene loaded or saved, offered as the Save name
 
-    const root = h("div", { class: "ml-root" }, [canvasSection, side, modal, loraModal, imageInput, charImportInput]); // + charImportInput
+    const root = h("div", { class: "ml-root" }, [knotSprite, canvasSection, gutter, side, modal, loraModal, imageInput, charImportInput]);
 
     tab.textContent = "";
     tab.appendChild(root);
@@ -1152,10 +1347,16 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     // ----- canvas sizing -----
 
+    // the stage fills the space the knots and the prompt panel leave; the panel takes the rest below it
+    const KNOT_ROOM = 34; // around the frame, for the corner knots
+    const PREVIEW_MIN = 120;
     function fitStage() {
-        const inset = 32;
-        const cw = Math.max(1, canvasSection.clientWidth - inset);
-        const ch = Math.max(1, canvasSection.clientHeight - inset);
+        const cs = getComputedStyle(canvasSection);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const reserve = previewOpen ? PREVIEW_MIN : previewPanel.offsetHeight || 44;
+        const cw = Math.max(1, canvasSection.clientWidth - padX - 2 * KNOT_ROOM);
+        const ch = Math.max(1, canvasSection.clientHeight - padY - 2 * KNOT_ROOM - reserve);
         const ratio = state.width / state.height;
         let w = cw;
         let hgt = cw / ratio;
@@ -1163,8 +1364,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             hgt = ch;
             w = ch * ratio;
         }
+        frame.style.width = w + "px";
+        frame.style.height = hgt + "px";
         stage.style.width = w + "px";
         stage.style.height = hgt + "px";
+        previewPanel.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w + 20, 360)) + "px";
         clampPan();
         resetView();
     }
@@ -1180,7 +1384,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     }
 
     function clampPan() {
-        const c = canvasSection.getBoundingClientRect();
+        const c = frame.getBoundingClientRect();
         const r = stage.getBoundingClientRect();
         view.panX = clampAxis(view.panX, c.width, r.width);
         view.panY = clampAxis(view.panY, c.height, r.height);
@@ -1670,11 +1874,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         listRefs.clear();
         pruneGrowables();
         for (const item of state.items) listEl.appendChild(createRow(item));
+        boxesCount.textContent = ` ${state.items.length}`;
     }
 
     function renderAll() {
         renderList();
         renderCanvas();
+        renderCastCards(); // "in box #N"
         recordHistory();
     }
 
@@ -1707,9 +1913,28 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     undoBtn.addEventListener("click", () => restoreItems(undoHistory.undo()));
     redoBtn.addEventListener("click", () => restoreItems(undoHistory.redo()));
 
-    function addItem() {
-        state.items.push(newItem());
-        renderAll();
+    // a new box of one type, stepped down-right of the last one so boxes don't pile up; with a character,
+    // "(ABBR)" opens its caption, it takes their tags and palette, and their line joins the Summary caption
+    function addBox(label, c = null) {
+        // the blank box the builder opens with gives way to the first real one
+        const only = state.items.length === 1 ? state.items[0] : null;
+        if (only && !only.caption.trim() && !only.text.trim() && !only.tags.length && !only.palette.length) state.items = [];
+        const item = newItem();
+        item.label = label;
+        const step = Math.round(Math.min(state.width, state.height) * 0.05);
+        const k = state.items.length % 8;
+        item.bbox = mlMoveBox(item.bbox, k * step, k * step, state.width, state.height);
+        if (c) {
+            item.caption = `(${c.abbr})`;
+            item.tags = mlMergeList([], c.tags || [], ML_MAX_TAGS);
+            item.palette = mlMergeList([], c.palette || [], ML_MAX_COLOURS);
+        }
+        state.items.push(item);
+        selectedId = item.id; // the next Into box or LoRA goes here
+        bringToFront(item.id);
+        renderAll(); // one undo step
+        const n = state.items.length;
+        if (c) charMessage(`Made box #${n} for (${c.abbr})${addCharacterLine(c) ? " and added its line to the caption" : ""}.`);
     }
 
     function removeItem(id) {
@@ -1856,7 +2081,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         saveLayout();
     });
 
-    addBtn.addEventListener("click", addItem);
     clearBtn.addEventListener("click", clearItems);
 
     // ----- submit -----
@@ -1998,6 +2222,12 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     document.addEventListener("keydown", (ev) => {
         if (!root.isConnected || root.offsetParent === null) return;
+        if (ev.key === "Escape" && !charPickMenu.classList.contains("ml-hidden")) {
+            closeCharPick();
+            addCharBtn.focus();
+            ev.preventDefault();
+            return;
+        }
         // Esc closes an open window, even while typing in it
         if (ev.key === "Escape" && !loraModal.classList.contains("ml-hidden")) {
             closeLoraPicker();
@@ -2044,8 +2274,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         ev.preventDefault();
     });
     addGrowable(charDesc); // characters
-    setFolded(storeGet("ml-char-folded") === "1");
     setAdvOpen(storeGet("ml-char-adv-open") === "1");
+    showTab(storeGet("ml-side-tab") || "boxes");
+    renderCastCards();
+    setPreviewOpen(previewOpen);
+    updatePreview();
     loadCharFiles();
     fitStage();
     requestAnimationFrame(fitStage);

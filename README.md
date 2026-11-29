@@ -18,8 +18,11 @@ Updates: **Extensions → Installed → Check for updates**.
 ## What it adds over the built-in JSON Builder
 
 - **Tags and palettes** for the whole image and for each box (MOSS fields, see below).
+- **Add box** row under the Send buttons: **+ Character** (pick who from the open character list), **+ Object**, **+ Text**.
 - **Characters:** save a character once (abbreviation, full name, description, optional tags and palette) in a
-  `.jbcast` file; **Add to caption** / **Add to box** put it in the prompt.
+  `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
+  **All cast → main caption** adds everyone's line at once.
+- **The Prompt** under the canvas: the compiled prompt, updated as you draw (Copy, Raw JSON, Hide).
 - **Editing:** undo / redo (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
@@ -28,7 +31,7 @@ Updates: **Extensions → Installed → Check for updates**.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
 - **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels). Each names its panels and says where they sit; fill in the `[FILL IN ...]` parts.
-- A **Thing-o-Matic** styled side panel (gold and ember buttons, blackletter titles).
+- A **Thing-o-Matic** look: bronze Celtic knotwork around the canvas, gold and ember buttons, blackletter titles. The side panel keeps Summary open and puts Boxes / Cast / Image & size / Files in tabs.
 
 ## MOSS-Image fields it writes
 
