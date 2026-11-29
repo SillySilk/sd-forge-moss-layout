@@ -274,7 +274,7 @@ onUiLoaded(() => {
     const submitSection = h("div", { class: "ml-section ml-submit" }, [sendT2I, sendI2I]);
 
     // one small row under the go buttons: a new box of each type, and undo / redo
-    const addCharBtn = h("button", { type: "button", class: "ml-add-char", title: "New character box: pick who goes in it", "aria-haspopup": "true", "aria-expanded": "false" }, ["+ Character ▾"]);
+    const addCharBtn = h("button", { type: "button", class: "ml-add-char", title: "New character box: pick who goes in it", "aria-haspopup": "true", "aria-expanded": "false" }, ["+ Char ▾"]);
     const addObjBtn = h("button", { type: "button", class: "ml-add-obj", title: "New object box" }, ["+ Object"]);
     const addTextBtn = h("button", { type: "button", class: "ml-add-text", title: "New text box" }, ["+ Text"]);
     const charPickMenu = h("div", { class: "ml-char-pick ml-hidden", role: "menu" });

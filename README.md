@@ -18,7 +18,7 @@ Updates: **Extensions → Installed → Check for updates**.
 ## What it adds over the built-in JSON Builder
 
 - **Tags and palettes** for the whole image and for each box (MOSS fields, see below).
-- **Add box** row under the Send buttons: **+ Character** (pick who from the open character list), **+ Object**, **+ Text**.
+- **Add box** row under the Send buttons: **+ Char** (pick who from the open character list), **+ Object**, **+ Text**.
 - **Characters:** save a character once (abbreviation, full name, description, optional tags and palette) in a
   `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
   **All cast → main caption** adds everyone's line at once.
