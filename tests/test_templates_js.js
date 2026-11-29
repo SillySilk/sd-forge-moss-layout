@@ -14,11 +14,13 @@ assert.ok(files.length >= 4, "the templates are there");
 for (const f of files) {
     const n = Number(f[0]);
     const draft = mlDecompilePrompt(fs.readFileSync(path.join(dir, f), "utf8"), NaN, NaN);
-    assert.strictEqual(draft.summary.canvas, "multi_panel", f);
-    assert.strictEqual(draft.items.length, n, `${f}: one box per panel`);
+    const collage = f.includes(" collage - ");
+    const word = collage ? "Vignette" : "Panel";
+    assert.strictEqual(draft.summary.canvas, collage ? "collage" : "multi_panel", f);
+    assert.strictEqual(draft.items.length, n, `${f}: one box per ${word.toLowerCase()}`);
     draft.items.forEach((item, i) => {
-        assert.ok(item.caption.startsWith(`Panel ${i + 1},`), `${f}: box ${i + 1} is named Panel ${i + 1}`);
-        assert.ok(draft.summary.caption.includes(`Panel ${i + 1} is `), `${f}: the page caption places Panel ${i + 1}`);
+        assert.ok(item.caption.startsWith(`${word} ${i + 1},`), `${f}: box ${i + 1} is named ${word} ${i + 1}`);
+        assert.ok(draft.summary.caption.includes(`${word} ${i + 1} is `), `${f}: the page caption places ${word} ${i + 1}`);
         const [x1, y1, x2, y2] = item.bbox;
         assert.ok(x1 >= 0 && y1 >= 0 && x2 <= draft.width && y2 <= draft.height, `${f}: box ${i + 1} is on the page`);
         draft.items.slice(i + 1).forEach((other, j) => {

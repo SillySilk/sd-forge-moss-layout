@@ -30,7 +30,7 @@ Updates: **Extensions → Installed → Check for updates**.
 - **+ LoRA** picker for Extra and for each box. An Extra LoRA's trigger words go on the first line of the main caption; a box LoRA adds only its tag.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
-- **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels). Each names its panels and says where they sit; fill in the `[FILL IN ...]` parts.
+- **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels) and 12 dreamy collage layouts (3 to 6 vignettes with soft, cloud-edged openings in mist and light). Each names its boxes and says where they sit; fill in the `[FILL IN ...]` parts.
 - A **Thing-o-Matic** look: bronze Celtic knotwork around the canvas, gold and ember buttons, blackletter titles. The side panel keeps Summary open and puts Boxes / Cast / Image & size / Files in tabs.
 
 ## MOSS-Image fields it writes

@@ -1,0 +1,50 @@
+{
+  "width": 1280,
+  "height": 1280,
+  "bbox_coord_space": "abs",
+  "bbox_format": "xyxy",
+  "summary": {
+    "canvas": "collage",
+    "caption": "A dreamy collage of three vignettes on one canvas: one wide vignette across the upper middle and two vignettes side by side below it. There are no panel borders, frames, gutters or straight edges. Each vignette is seen through a soft, uneven, cloud-like opening whose edges dissolve into the space around it. Between and around the vignettes, drifting clouds, soft mist, glowing light, floating motes and faint flowing patterns fill the canvas and blend the scenes together, fading into a soft vignette at the outer edges. Vignette 1 is the wide vignette across the upper middle. Vignette 2 is the lower left. Vignette 3 is the lower right. [FILL IN: the theme that ties the vignettes together, the characters, the setting and the art style.] [FILL IN: the colours of the mist and light.]",
+    "meta": [
+      "dreamy",
+      "ethereal",
+      "soft cloud-edged vignettes",
+      "drifting mist",
+      "glowing light",
+      "soft vignette"
+    ]
+  },
+  "items": [
+    {
+      "label": "object",
+      "caption": "Vignette 1, the wide vignette across the upper middle: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        220,
+        80,
+        1060,
+        612
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 2, the lower left: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        80,
+        668,
+        612,
+        1200
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 3, the lower right: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        668,
+        668,
+        1200,
+        1200
+      ]
+    }
+  ]
+}

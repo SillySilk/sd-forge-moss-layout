@@ -1,0 +1,70 @@
+{
+  "width": 1280,
+  "height": 1280,
+  "bbox_coord_space": "abs",
+  "bbox_format": "xyxy",
+  "summary": {
+    "canvas": "collage",
+    "caption": "A dreamy collage of five vignettes on one canvas: five vignettes of different sizes scattered loosely across the canvas. There are no panel borders, frames, gutters or straight edges. Each vignette is seen through a soft, uneven, cloud-like opening whose edges dissolve into the space around it. Between and around the vignettes, drifting clouds, soft mist, glowing light, floating motes and faint flowing patterns fill the canvas and blend the scenes together, fading into a soft vignette at the outer edges. Vignette 1 is the upper left. Vignette 2 is the upper right. Vignette 3 is the middle left. Vignette 4 is the middle right. Vignette 5 is the bottom left. [FILL IN: the theme that ties the vignettes together, the characters, the setting and the art style.] [FILL IN: the colours of the mist and light.]",
+    "meta": [
+      "dreamy",
+      "ethereal",
+      "soft cloud-edged vignettes",
+      "drifting mist",
+      "glowing light",
+      "soft vignette"
+    ]
+  },
+  "items": [
+    {
+      "label": "object",
+      "caption": "Vignette 1, the upper left: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        80,
+        80,
+        545,
+        478
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 2, the upper right: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        601,
+        153,
+        1200,
+        478
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 3, the middle left: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        242,
+        534,
+        724,
+        858
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 4, the middle right: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        780,
+        534,
+        1200,
+        948
+      ]
+    },
+    {
+      "label": "object",
+      "caption": "Vignette 5, the bottom left: [FILL IN: what this vignette shows], its edges fading into soft mist and cloud",
+      "bbox": [
+        130,
+        914,
+        634,
+        1200
+      ]
+    }
+  ]
+}
