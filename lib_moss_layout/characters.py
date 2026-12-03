@@ -189,6 +189,18 @@ class CharacterStore:
         self._write(file_name, data)
         return self._view(file_name, data)
 
+    def reorder(self, name: str, order: list) -> dict:
+        """Put the characters in the order of `order` (every abbreviation, once each)."""
+        file_name = normalize_name(name)
+        data = self._writable(file_name)
+        by_key = {c["abbr"].lower(): c for c in data["characters"]}
+        keys = [_clean(a).lower() for a in order or [] if isinstance(a, str)]
+        if len(keys) != len(by_key) or set(keys) != set(by_key):
+            raise CharacterError("The list changed since it was opened. Pick the file again and retry.")
+        data["characters"] = [by_key[k] for k in keys]
+        self._write(file_name, data)
+        return self._view(file_name, data)
+
     def delete_file(self, name: str) -> dict:
         """Move a character file into deleted/ (personal files have no other copy). Examples stay."""
         file_name = normalize_name(name)

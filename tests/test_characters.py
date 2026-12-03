@@ -116,6 +116,24 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(CharacterNotFound):
             self.store.delete_character("c", "MR")
 
+    def test_reorder(self):
+        self.store.create("c")
+        for abbr in ("A1", "B2", "C3"):
+            self.store.save_character("c", abbr, f"Name {abbr}", "x")
+        result = self.store.reorder("c", ["c3", "A1", "B2"])
+        self.assertEqual([c["abbr"] for c in result["characters"]], ["C3", "A1", "B2"])
+        self.assertEqual([c["abbr"] for c in self.store.read("c")["characters"]], ["C3", "A1", "B2"])
+        self.store.save_character("c", "D4", "Name D4", "x")  # new ones go last
+        self.assertEqual([c["abbr"] for c in self.store.read("c")["characters"]], ["C3", "A1", "B2", "D4"])
+        for bad in (["A1", "B2"], ["A1", "B2", "C3", "D4", "ZZ"], ["A1", "A1", "B2", "C3"]):
+            with self.assertRaises(CharacterError):
+                self.store.reorder("c", bad)
+
+    def test_reorder_refuses_examples(self):
+        write(self.dir, "ex.jbcast", cast(("MR", "Example: Mira", "x"), ("OB", "Example: Ob", "y"), example=True))
+        with self.assertRaises(CharacterError):
+            self.store.reorder("ex", ["OB", "MR"])
+
     def test_example_read_only(self):
         write(self.dir, "ex.jbcast", cast(("MR", "Example: Mira", "x"), example=True))
         self.assertIs(self.store.read("ex")["example"], True)

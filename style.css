@@ -1973,6 +1973,26 @@ button.ml-remove:hover {
     border: 1px solid #26252b;
     border-radius: 4px;
 }
+.ml-root .ml-side .ml-cast-card.ml-cast-draggable {
+    cursor: grab;
+}
+.ml-root .ml-side .ml-cast-card.ml-cast-dragging {
+    opacity: 0.35;
+    border-style: dashed;
+    border-color: var(--ml-gold);
+}
+.ml-root .ml-side .ml-cast-grip {
+    flex: none;
+    align-self: center;
+    margin-right: -4px;
+    color: #5c5a63;
+    font-size: 14px;
+    letter-spacing: -3px;
+    user-select: none;
+}
+.ml-root .ml-side .ml-cast-card.ml-cast-draggable:hover .ml-cast-grip {
+    color: var(--ml-gold);
+}
 .ml-root .ml-side .ml-cast-card.ml-cast-in {
     border-color: var(--ml-gold-deep);
 }

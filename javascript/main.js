@@ -401,7 +401,10 @@ onUiLoaded(() => {
         return data;
     }
 
-    const sortedCharacters = () => [...charState.characters].sort((a, b) => a.abbr.localeCompare(b.abbr, undefined, { sensitivity: "base" }));
+    // the file's own order, which the user sets by dragging cards in the Cast tab
+    const sortedCharacters = () => [...charState.characters];
+    const CAST_DRAG_TYPE = "application/x-ml-cast";
+    let castDragCard = null;
 
     // the item numbers ("#2") of the boxes whose caption names the character
     function boxesWith(c) {
@@ -451,7 +454,9 @@ onUiLoaded(() => {
         if (charState.example) edit.classList.add("ml-hidden");
         const swatches = (c.palette || []).map((hex) => h("span", { class: "ml-cast-swatch", style: { background: hex }, title: hex }));
         const tags = (c.tags || []).map((t) => h("span", { class: "ml-cast-tag" }, [t]));
-        return h("div", { class: `ml-cast-card${inBoxes.length ? " ml-cast-in" : ""}` }, [
+        const canDrag = !charState.example && !!charState.file && editingAbbr === null && charState.characters.length > 1;
+        const card = h("div", { class: `ml-cast-card${inBoxes.length ? " ml-cast-in" : ""}${canDrag ? " ml-cast-draggable" : ""}` }, [
+            canDrag ? h("span", { class: "ml-cast-grip", title: "Drag to reorder", "aria-hidden": "true" }, ["⋮⋮"]) : null,
             h("span", { class: "ml-cast-disc", "aria-hidden": "true" }, [c.abbr]),
             h("div", { class: "ml-cast-body" }, [
                 h("div", { class: "ml-cast-top" }, [
@@ -463,6 +468,51 @@ onUiLoaded(() => {
                 h("div", { class: "ml-cast-btns" }, [newBox, into, toCaption, edit]),
             ]),
         ]);
+        card.dataset.abbr = c.abbr;
+        if (canDrag) {
+            card.draggable = true;
+            card.addEventListener("dragstart", (ev) => {
+                castDragCard = card;
+                ev.dataTransfer.effectAllowed = "move";
+                ev.dataTransfer.setData(CAST_DRAG_TYPE, c.abbr);
+                requestAnimationFrame(() => card.classList.add("ml-cast-dragging"));
+            });
+            card.addEventListener("dragend", () => {
+                card.classList.remove("ml-cast-dragging");
+                castDragCard = null;
+                saveCastOrder();
+            });
+        }
+        return card;
+    }
+
+    // a dragged card moves live as it passes over the others; dropping saves the new order
+    charCards.addEventListener("dragover", (ev) => {
+        if (!castDragCard) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+        const over = ev.target.closest?.(".ml-cast-card");
+        if (!over || over === castDragCard || over.parentNode !== charCards) return;
+        const r = over.getBoundingClientRect();
+        charCards.insertBefore(castDragCard, ev.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+    });
+    charCards.addEventListener("drop", (ev) => {
+        if (castDragCard) ev.preventDefault();
+    });
+
+    async function saveCastOrder() {
+        const order = [...charCards.querySelectorAll(":scope > .ml-cast-card")].map((el) => el.dataset.abbr);
+        const before = charState.characters.map((c) => c.abbr);
+        if (order.length !== before.length || order.every((a, i) => a === before[i])) return;
+        const byAbbr = new Map(charState.characters.map((c) => [c.abbr, c]));
+        charState.characters = order.map((a) => byAbbr.get(a));
+        try {
+            applyFile(await charRequest("/reorder", { name: charState.file, order }));
+            charMessage("Order saved.");
+        } catch (e) {
+            await openCharFile(charState.file); // back to the order on disk
+            charMessage(e.message, true);
+        }
     }
 
     function renderCastCards() {
@@ -1310,11 +1360,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     let dragDepth = 0;
     canvasSection.addEventListener("dragenter", (ev) => {
+        if (castDragCard) return; // a Cast card being reordered, not an image
         ev.preventDefault();
         dragDepth++;
         canvasSection.classList.add("ml-drop-target");
     });
     canvasSection.addEventListener("dragover", (ev) => {
+        if (castDragCard) return;
         ev.preventDefault();
         ev.dataTransfer.dropEffect = "copy";
     });

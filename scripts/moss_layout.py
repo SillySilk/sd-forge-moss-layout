@@ -41,6 +41,11 @@ class DeleteBody(BaseModel):
     abbr: str
 
 
+class ReorderBody(BaseModel):
+    name: str
+    order: list[str]
+
+
 class ImportBody(BaseModel):
     name: str
     content: str
@@ -78,6 +83,10 @@ def characters_api(_demo: gr.Blocks, app: FastAPI):
     @app.post(f"{base}/delete")
     def delete_character(body: DeleteBody):
         return _call(store.delete_character, body.name, body.abbr)
+
+    @app.post(f"{base}/reorder")
+    def reorder(body: ReorderBody):
+        return _call(store.reorder, body.name, body.order)
 
     @app.post(f"{base}/delete_file")  # moves the file into characters/deleted/
     def delete_file(body: FileBody):
