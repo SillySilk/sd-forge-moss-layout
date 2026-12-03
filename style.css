@@ -1669,10 +1669,9 @@ button.ml-remove:hover {
 .ml-gutter > .ml-knot-g2 { top: calc(50% - 28px); }
 .ml-gutter > .ml-knot-g3 { bottom: 16%; }
 
-/* ----- The Prompt, under the canvas; fills whatever height the canvas leaves ----- */
-.ml-preview {
-    flex: 1 1 0;
-    min-height: 120px;
+/* ----- Image & Files drawer, under the canvas; closed by default ----- */
+.ml-drawer {
+    flex: 0 0 auto;
     max-width: 100%;
     display: flex;
     flex-direction: column;
@@ -1683,26 +1682,21 @@ button.ml-remove:hover {
     border: 1px solid var(--ml-bronze-deep);
     box-shadow: 0 0 0 4px var(--ml-void), 0 0 0 5px var(--ml-bronze-dark);
 }
-.ml-preview.ml-preview-closed {
-    flex: 0 0 auto;
-    min-height: 0;
-}
-.ml-preview.ml-preview-closed > .ml-preview-text {
-    display: none;
-}
-.ml-preview-head {
+.ml-drawer-head {
     display: flex;
     align-items: baseline;
     gap: 12px;
     flex-wrap: wrap;
-    padding-bottom: 6px;
+    cursor: pointer;
+    user-select: none;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--ml-bronze-dark);
 }
-.ml-preview-closed .ml-preview-head {
+.ml-drawer-closed .ml-drawer-head {
     padding-bottom: 0;
     border-bottom: 0;
 }
-.ml-root .ml-preview-title {
+.ml-root .ml-drawer-title {
     margin: 0;
     font-family: "Pirata One", "Old English Text MT", Georgia, serif;
     font-size: 22px;
@@ -1710,19 +1704,15 @@ button.ml-remove:hover {
     line-height: 1;
     color: #d4af37;
 }
-.ml-preview-sub {
+.ml-drawer-sub {
     font-family: "Special Elite", "Courier New", monospace;
     font-size: 11px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: #a89c7e;
 }
-.ml-preview-btns {
+.ml-root .ml-drawer-fold {
     margin-left: auto;
-    display: flex;
-    gap: 6px;
-}
-.ml-root .ml-preview-btns > button {
     padding: 3px 9px;
     background: #202025;
     color: #e9e0cc;
@@ -1734,29 +1724,36 @@ button.ml-remove:hover {
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-.ml-root .ml-preview-btns > button:hover {
+.ml-root .ml-drawer-head:hover .ml-drawer-fold {
     border-color: var(--ml-bronze);
     background: #26252b;
 }
-.ml-root .ml-preview-btns > button[aria-pressed="true"] {
-    border-color: #d4af37;
-    color: #f4d160;
+/* the body borrows the side panel's look (class ml-side) but lays its two parts side by side */
+.ml-root .ml-side.ml-drawer-body {
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    min-width: 0;
+    overflow: visible;
+    gap: 12px;
+    margin-top: 10px;
 }
-.ml-preview-text {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-    margin: 8px 0 0;
-    font-family: "Special Elite", "Courier New", monospace;
-    font-size: 12px;
-    line-height: 1.6;
-    color: #cfc4a6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+.ml-root .ml-side.ml-drawer-body::after {
+    display: none;
 }
-.ml-preview-text.ml-preview-wait {
-    color: #a89c7e;
-    font-style: italic;
+.ml-drawer-closed > .ml-drawer-body {
+    display: none !important;
+}
+.ml-root .ml-side .ml-section.ml-drawer-part {
+    flex: 1 1 300px;
+    min-width: 0;
+    background: var(--ml-ink);
+    border-color: var(--tom-soot, #34323a);
+    border-radius: 4px;
+}
+.ml-root .ml-side .ml-section.ml-drawer-part .ml-row {
+    flex-wrap: wrap;
 }
 
 /* ----- side panel: Add box row ----- */
@@ -1930,11 +1927,38 @@ button.ml-remove:hover {
     flex: 0 0 auto;
     overflow: visible;
 }
-.ml-root .ml-side .ml-tabpanel-files .ml-prompt-btns > button {
+.ml-root .ml-side .ml-drawer-files .ml-prompt-btns > button {
     flex: 1 1 0;
 }
 
 /* ----- side panel: the Cast tab ----- */
+/* the list picker: its own highlighted line, buttons under it */
+.ml-root .ml-side .ml-cast-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    background: rgba(220, 172, 46, 0.08);
+    border: 1px solid var(--ml-gold-deep);
+    border-left: 3px solid var(--ml-gold);
+    border-radius: 4px;
+}
+.ml-root .ml-side .ml-cast-pick-label {
+    color: var(--ml-gold);
+}
+.ml-root .ml-side .ml-cast-pick > select {
+    width: 100%;
+    padding: 7px 8px;
+    font-size: 15px;
+    color: var(--ml-parch);
+    background: var(--ml-ink);
+    border: 1px solid var(--ml-gold);
+    border-radius: 3px;
+    box-shadow: 0 0 0 2px rgba(220, 172, 46, 0.15);
+}
+.ml-root .ml-side .ml-cast-files > button:not(.ml-char-file-trash) {
+    flex: 1 1 0;
+}
 .ml-root .ml-side .ml-cast-files {
     flex-wrap: nowrap;
 }

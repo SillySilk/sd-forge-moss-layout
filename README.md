@@ -22,7 +22,7 @@ Updates: **Extensions → Installed → Check for updates**.
 - **Characters:** save a character once (abbreviation, full name, description, optional tags and palette) in a
   `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
   **All cast → main caption** adds everyone's line at once.
-- **The Prompt** under the canvas: the compiled prompt, updated as you draw (Copy, Raw JSON, Hide).
+- **Image & Files** drawer under the canvas: reference image, size, scenes and prompts. Click its bar to open or close it.
 - **Editing:** undo / redo (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
@@ -31,7 +31,7 @@ Updates: **Extensions → Installed → Check for updates**.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
 - **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels) and 12 dreamy collage layouts (3 to 6 vignettes with soft, cloud-edged openings in mist and light). Each names its boxes and says where they sit; fill in the `[FILL IN ...]` parts.
-- A **Thing-o-Matic** look: bronze Celtic knotwork around the canvas, gold and ember buttons, blackletter titles. The side panel keeps Summary open and puts Boxes / Cast / Image & size / Files in tabs.
+- A **Thing-o-Matic** look: bronze Celtic knotwork around the canvas, gold and ember buttons, blackletter titles. The side panel keeps Summary open and puts Boxes / Cast in tabs.
 
 ## MOSS-Image fields it writes
 

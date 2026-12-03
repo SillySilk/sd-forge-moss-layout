@@ -55,7 +55,6 @@ onUiLoaded(() => {
     function saveLayout() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
-            updatePreview(); // the prompt under the canvas follows every change
             if (mlBlankLayout(state)) return; // the builder opens blank; that must not wipe the last session
             const items = state.items.map(({ label, caption, text, tags, palette, bbox }) => ({ label, caption, text, tags, palette, bbox }));
             storeSet(LAYOUT_KEY, JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items }));
@@ -751,8 +750,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const TABS = [
         ["boxes", "Boxes"],
         ["cast", "Cast"],
-        ["image", "Image & size"],
-        ["files", "Files"],
     ];
     const boxesCount = h("span", { class: "ml-tab-count" });
     const tabButtons = new Map();
@@ -783,13 +780,15 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     const boxesPanel = panel("boxes", [h("div", { class: "ml-row ml-boxes-head" }, [h("span", { class: "ml-hint" }, ["Edit a box here or on the canvas."]), clearBtn]), listEl]);
     const castPanel = panel("cast", [
-        h("div", { class: "ml-row ml-cast-files" }, [charFileSelect, charFileTrash, charNewFileBtn, charImportBtn]),
+        h("div", { class: "ml-cast-pick" }, [h("label", { class: "ml-fld-label ml-cast-pick-label" }, ["Character list"]), charFileSelect]),
+        h("div", { class: "ml-row ml-cast-files" }, [charNewFileBtn, charImportBtn, charFileTrash]),
         charAllBtn,
         charMsg,
         charCards,
         charNewCharBtn,
     ]);
-    const imagePanel = panel("image", [
+    // image & size, and files: one drawer under the canvas (built further down)
+    const imagePart = h("div", { class: "ml-section ml-drawer-part" }, [
         h("div", { class: "ml-subhead" }, ["Reference image"]),
         h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
         h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
@@ -797,7 +796,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-subhead" }, ["Size"]),
         ...resolutionRows,
     ]);
-    const filesPanel = panel("files", [
+    const filesPart = h("div", { class: "ml-section ml-drawer-part ml-drawer-files" }, [
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
         h("div", { class: "ml-subhead" }, ["Prompts"]),
@@ -806,7 +805,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-row" }, [restoreBtn]),
         promptMsg,
     ]);
-    const tabsSection = h("div", { class: "ml-section ml-tabs-section" }, [tabBar, boxesPanel, castPanel, imagePanel, filesPanel]);
+    const tabsSection = h("div", { class: "ml-section ml-tabs-section" }, [tabBar, boxesPanel, castPanel]);
 
     // workflow order: go buttons, add a box, Summary (used on every image), then the tabs
     const side = h("div", { class: "ml-side" }, [submitSection, addBar, summarySection, tabsSection]);
@@ -839,71 +838,25 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const frameWrap = h("div", { class: "ml-frame-wrap" }, [frame, knot("ml-knot-tl"), knot("ml-knot-tr"), knot("ml-knot-bl"), knot("ml-knot-br"), knot("ml-knot-bc", false)]);
     const gutter = h("div", { class: "ml-gutter", "aria-hidden": "true" }, [h("div", { class: "ml-gutter-cord" }), knot("ml-knot-g1"), knot("ml-knot-g2", false), knot("ml-knot-g3")]);
 
-    // ----- the prompt, compiled live, in the space the canvas leaves below it -----
+    // ----- Image & Files: a drawer under the canvas, closed until opened -----
 
-    const previewText = h("pre", { class: "ml-preview-text" });
-    const previewRaw = h("button", { type: "button", class: "ml-preview-raw", "aria-pressed": "false", title: "Show the layout as JSON instead" }, ["Raw JSON"]);
-    const previewCopy = h("button", { type: "button", class: "ml-preview-copy", title: "Copy the prompt as it is sent" }, ["Copy"]);
-    const previewFold = h("button", { type: "button", class: "ml-preview-fold", "aria-expanded": "true" });
-    const previewPanel = h("section", { class: "ml-preview" }, [
-        h("div", { class: "ml-preview-head" }, [
-            h("h2", { class: "ml-preview-title" }, ["The Prompt"]),
-            h("span", { class: "ml-preview-sub" }, ["compiled · updates as you draw"]),
-            h("span", { class: "ml-preview-btns" }, [previewRaw, previewCopy, previewFold]),
-        ]),
-        previewText,
-    ]);
-    let previewOpen = storeGet("ml-preview-open") !== "0";
-    let previewIsRaw = false;
-    let previewSendable = ""; // what Copy puts on the clipboard; "" while the prompt doesn't compile
+    const drawerFold = h("button", { type: "button", class: "ml-drawer-fold", "aria-expanded": "false" });
+    const drawerHead = h("div", { class: "ml-drawer-head" }, [h("h2", { class: "ml-drawer-title" }, ["Image & Files"]), h("span", { class: "ml-drawer-sub" }, ["reference image · size · scenes · prompts"]), drawerFold]);
+    const drawerBody = h("div", { class: "ml-side ml-drawer-body" }, [imagePart, filesPart]);
+    const drawer = h("section", { class: "ml-drawer ml-drawer-closed" }, [drawerHead, drawerBody]);
+    let drawerOpen = storeGet("ml-drawer-open") === "1";
 
-    function setPreviewOpen(open) {
-        previewOpen = open;
-        previewPanel.classList.toggle("ml-preview-closed", !open);
-        previewFold.setAttribute("aria-expanded", String(open));
-        previewFold.textContent = open ? "Hide ▾" : "Show ▸";
-        storeSet("ml-preview-open", open ? "1" : "0");
+    function setDrawerOpen(open) {
+        drawerOpen = open;
+        drawer.classList.toggle("ml-drawer-closed", !open);
+        drawerFold.setAttribute("aria-expanded", String(open));
+        drawerFold.textContent = open ? "Hide ▾" : "Open ▸";
+        storeSet("ml-drawer-open", open ? "1" : "0");
         fitStage();
     }
+    drawerHead.addEventListener("click", () => setDrawerOpen(!drawerOpen));
 
-    function updatePreview() {
-        if (previewIsRaw) {
-            previewText.textContent = JSON.stringify(buildJson(), null, 2);
-            previewText.classList.remove("ml-preview-wait");
-            previewSendable = previewText.textContent;
-            return;
-        }
-        try {
-            let prompt = mlCompilePrompt(JSON.stringify(buildJson()));
-            if (state.summary.extra.trim() !== "") prompt += "\n" + state.summary.extra;
-            previewText.textContent = prompt;
-            previewText.classList.remove("ml-preview-wait");
-            previewSendable = prompt.replaceAll("\n", " ");
-        } catch (e) {
-            previewText.textContent = `Not ready yet: ${e.message}`;
-            previewText.classList.add("ml-preview-wait");
-            previewSendable = "";
-        }
-    }
-
-    previewRaw.addEventListener("click", () => {
-        previewIsRaw = !previewIsRaw;
-        previewRaw.setAttribute("aria-pressed", String(previewIsRaw));
-        updatePreview();
-    });
-    previewCopy.addEventListener("click", async () => {
-        if (!previewSendable) return flash(previewCopy);
-        try {
-            await navigator.clipboard.writeText(previewSendable);
-            previewCopy.textContent = "Copied";
-            setTimeout(() => (previewCopy.textContent = "Copy"), 1200);
-        } catch {
-            flash(previewCopy);
-        }
-    });
-    previewFold.addEventListener("click", () => setPreviewOpen(!previewOpen));
-
-    canvasSection.append(frameWrap, previewPanel);
+    canvasSection.append(frameWrap, drawer);
 
     // LoRA picker, mirroring the txt2img LoRA tab's cards
     const loraSearch = h("input", { type: "text", class: "ml-lora-search", placeholder: "Search..." });
@@ -1399,14 +1352,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     // ----- canvas sizing -----
 
-    // the stage fills the space the knots and the prompt panel leave; the panel takes the rest below it
+    // the stage fills the space the knots and the Image & Files drawer leave
     const KNOT_ROOM = 34; // around the frame, for the corner knots
-    const PREVIEW_MIN = 120;
     function fitStage() {
         const cs = getComputedStyle(canvasSection);
         const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
         const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-        const reserve = previewOpen ? PREVIEW_MIN : previewPanel.offsetHeight || 44;
+        const reserve = drawer.offsetHeight || 44;
         const cw = Math.max(1, canvasSection.clientWidth - padX - 2 * KNOT_ROOM);
         const ch = Math.max(1, canvasSection.clientHeight - padY - 2 * KNOT_ROOM - reserve);
         const ratio = state.width / state.height;
@@ -1420,7 +1372,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         frame.style.height = hgt + "px";
         stage.style.width = w + "px";
         stage.style.height = hgt + "px";
-        previewPanel.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w + 20, 360)) + "px";
+        drawer.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w + 20, 360)) + "px";
         clampPan();
         resetView();
     }
@@ -2329,8 +2281,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     setAdvOpen(storeGet("ml-char-adv-open") === "1");
     showTab(storeGet("ml-side-tab") || "boxes");
     renderCastCards();
-    setPreviewOpen(previewOpen);
-    updatePreview();
+    setDrawerOpen(drawerOpen);
     loadCharFiles();
     fitStage();
     requestAnimationFrame(fitStage);
