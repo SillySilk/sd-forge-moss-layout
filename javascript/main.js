@@ -787,16 +787,12 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         charCards,
         charNewCharBtn,
     ]);
-    // image & size, and files: one drawer under the canvas (built further down)
-    const imagePart = h("div", { class: "ml-section ml-drawer-part" }, [
+    // image, files and size: one box in the drawer under the canvas (built further down)
+    const drawerPart = h("div", { class: "ml-section ml-drawer-part" }, [
         h("div", { class: "ml-subhead" }, ["Reference image"]),
         h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
         h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
         h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
-        h("div", { class: "ml-subhead" }, ["Size"]),
-        ...resolutionRows,
-    ]);
-    const filesPart = h("div", { class: "ml-section ml-drawer-part ml-drawer-files" }, [
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
         h("div", { class: "ml-subhead" }, ["Prompts"]),
@@ -804,6 +800,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-subhead" }, ["Session"]),
         h("div", { class: "ml-row" }, [restoreBtn]),
         promptMsg,
+        h("div", { class: "ml-subhead" }, ["Size"]),
+        ...resolutionRows,
     ]);
     const tabsSection = h("div", { class: "ml-section ml-tabs-section" }, [tabBar, boxesPanel, castPanel]);
 
@@ -841,8 +839,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // ----- Image & Files: a drawer under the canvas, closed until opened -----
 
     const drawerFold = h("button", { type: "button", class: "ml-drawer-fold", "aria-expanded": "false" });
-    const drawerHead = h("div", { class: "ml-drawer-head" }, [h("h2", { class: "ml-drawer-title" }, ["Image & Files"]), h("span", { class: "ml-drawer-sub" }, ["reference image · size · scenes · prompts"]), drawerFold]);
-    const drawerBody = h("div", { class: "ml-side ml-drawer-body" }, [imagePart, filesPart]);
+    const drawerHead = h("div", { class: "ml-drawer-head" }, [h("h2", { class: "ml-drawer-title" }, ["Image & Files"]), h("span", { class: "ml-drawer-sub" }, ["reference image · scenes · prompts · size"]), drawerFold]);
+    const drawerBody = h("div", { class: "ml-side ml-drawer-body" }, [drawerPart]);
     const drawer = h("section", { class: "ml-drawer ml-drawer-closed" }, [drawerHead, drawerBody]);
     let drawerOpen = storeGet("ml-drawer-open") === "1";
 

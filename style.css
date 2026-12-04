@@ -1735,7 +1735,8 @@ button.ml-remove:hover {
     flex-wrap: wrap;
     align-items: flex-start;
     min-width: 0;
-    overflow: visible;
+    max-height: 45vh;
+    overflow-y: auto;
     gap: 12px;
     margin-top: 10px;
 }
@@ -1927,7 +1928,7 @@ button.ml-remove:hover {
     flex: 0 0 auto;
     overflow: visible;
 }
-.ml-root .ml-side .ml-drawer-files .ml-prompt-btns > button {
+.ml-root .ml-side .ml-drawer-part .ml-prompt-btns > button {
     flex: 1 1 0;
 }
 
