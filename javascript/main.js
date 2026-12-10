@@ -1495,6 +1495,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 autoGrow(inp);
             }
         });
+        if (field === "caption") ta.addEventListener("change", () => dropAbsentCharacterLists(item));
         return ta;
     }
 
@@ -1793,6 +1794,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         // MOSS tags and palette for this box, each behind a toggle (lit when the list has entries)
         const fieldBtns = [];
         const fieldPanels = [];
+        const fieldEditors = {}; // so a caption edit can take a departed character's tags out of view
         for (const [key, label, make] of [["tags", "Tags", chipEditor], ["palette", "Palette", paletteEditor]]) {
             const btn = h("button", { type: "button", class: `ml-item-field ml-item-${key}`, "aria-pressed": "false" }, [label]);
             const editor = make(item[key], (list) => {
@@ -1813,6 +1815,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             btn.addEventListener("click", () => show(panel.classList.contains("ml-hidden")));
             fieldBtns.push(btn);
             fieldPanels.push(panel);
+            fieldEditors[key] = { editor, btn };
         }
         top.append(...fieldBtns, itemLoraBtn, remove);
         row.appendChild(top);
@@ -1825,6 +1828,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             const ref = canvasRefs.get(item.id);
             if (ref && document.activeElement !== ref.caption) ref.caption.value = caption.value;
         });
+        caption.addEventListener("change", () => dropAbsentCharacterLists(item));
         row.appendChild(caption);
         row.append(...fieldPanels);
         addGrowable(caption);
@@ -1867,8 +1871,22 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         row.appendChild(nums);
 
-        listRefs.set(item.id, { row, captionInput: caption, textInput, numInputs });
+        listRefs.set(item.id, { row, captionInput: caption, textInput, numInputs, fieldEditors });
         return row;
+    }
+
+    // once an edit to a box caption is done: a character no longer named there takes its tags and colours along
+    function dropAbsentCharacterLists(item) {
+        const next = mlDropAbsentLists(item.caption, item.tags, item.palette, charState.characters);
+        if (next.tags.length === item.tags.length && next.palette.length === item.palette.length) return;
+        item.tags = next.tags;
+        item.palette = next.palette;
+        const fields = listRefs.get(item.id)?.fieldEditors || {};
+        for (const [key, f] of Object.entries(fields)) {
+            f.editor.set(item[key]);
+            f.btn.classList.toggle("ml-has", item[key].length > 0);
+        }
+        recordHistory();
     }
 
     function renderList() {

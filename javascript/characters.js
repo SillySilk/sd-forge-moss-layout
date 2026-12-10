@@ -21,3 +21,18 @@ function mlAddAbbr(caption, abbr) {
     const rest = caption.trim();
     return rest ? `(${abbr}) ${rest}` : `(${abbr})`;
 }
+
+// a box's tags and palette without those of characters its caption no longer names; what a character
+// still in the caption also has, and anything no character has, stays. Case is ignored.
+function mlDropAbsentLists(caption, tags, palette, characters) {
+    const keep = { tags: new Set(), palette: new Set() };
+    const drop = { tags: new Set(), palette: new Set() };
+    for (const c of characters || []) {
+        if (!c?.abbr) continue;
+        const into = mlCaptionHas(caption, c.abbr) ? keep : drop;
+        for (const t of c.tags || []) into.tags.add(String(t).toLowerCase());
+        for (const p of c.palette || []) into.palette.add(String(p).toLowerCase());
+    }
+    const filter = (list, key) => list.filter((v) => !drop[key].has(v.toLowerCase()) || keep[key].has(v.toLowerCase()));
+    return { tags: filter(tags, "tags"), palette: filter(palette, "palette") };
+}
