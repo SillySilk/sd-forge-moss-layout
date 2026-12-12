@@ -988,7 +988,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         renderLoraCards();
     });
 
-    let loraTarget = null; // where the picked tag goes: the summary's Extra or an item's caption
+    let loraTarget = null; // where the picked tag goes: the summary's Extra
 
     function openLoraPicker(onPick) {
         loraTarget = onPick;
@@ -1025,17 +1025,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             addTriggerWords(trigger);
         }),
     );
-    // shared by the list row and the canvas box; the row's input event keeps item.caption and the box in step
-    // item pick: only the tag, at the end of the item's caption. Its trigger words stay out of the
-    // main caption: a box LoRA reaches only its own box's words, so there they are both unpatched and global
-    function pickLoraForItem(item) {
-        openLoraPicker((pick) => {
-            const input = listRefs.get(item.id)?.captionInput;
-            if (!input) return;
-            appendTag(input, mlSplitLoraPick(pick).tag);
-        });
-    }
-
     loraClose.addEventListener("click", closeLoraPicker);
     // no close on a click beside the window: it is full screen, and a stray click lost the pick (× or Esc closes)
     loraSearch.addEventListener("input", renderLoraCards);
@@ -1622,15 +1611,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         el.appendChild(copy);
 
-        // LoRA picker along the box's bottom edge, same as the row's button
-        const boxLora = h("button", { type: "button", class: "ml-box-lora", title: "Add a LoRA to this item's caption" }, ["+ LoRA"]);
-        boxLora.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-        boxLora.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            pickLoraForItem(item);
-        });
-        el.appendChild(boxLora);
-
         // a handle on every side and corner
         for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
             const handle = h("div", { class: `ml-box-handle ml-h-${dir}` });
@@ -1741,8 +1721,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
         const remove = h("button", { type: "button", class: "ml-remove", title: "Remove" }, ["\u00D7"]);
         remove.addEventListener("click", () => removeItem(item.id));
-        // LoRA picker for this item's caption
-        const itemLoraBtn = h("button", { type: "button", class: "ml-item-lora", title: "Add a LoRA to this item's caption" }, ["+ LoRA"]);
         // MOSS tags for this box, behind a toggle (lit when the list has entries)
         const fieldBtns = [];
         const fieldPanels = [];
@@ -1769,7 +1747,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             fieldPanels.push(panel);
             fieldEditors[key] = { editor, btn };
         }
-        top.append(...fieldBtns, itemLoraBtn, remove);
+        top.append(...fieldBtns, remove);
         row.appendChild(top);
 
         const caption = h("textarea", { class: "ml-item-caption", placeholder: "caption", rows: "1", value: item.caption });
@@ -1784,7 +1762,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         row.appendChild(caption);
         row.append(...fieldPanels);
         addGrowable(caption);
-        itemLoraBtn.addEventListener("click", () => pickLoraForItem(item));
 
         let textInput = null;
         if (item.label === "text") {
@@ -1900,7 +1877,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             item.tags = mlMergeList([], c.tags || [], ML_MAX_TAGS);
         }
         state.items.push(item);
-        selectedId = item.id; // the next Into box or LoRA goes here
+        selectedId = item.id; // the next Into box goes here
         bringToFront(item.id);
         renderAll(); // one undo step
         const n = state.items.length;

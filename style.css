@@ -495,17 +495,6 @@ select.ml-box-tag option {
     background: var(--checkbox-label-background-fill-hover);
 }
 
-/* per-item LoRA button, pushes itself and the remove button right */
-button.ml-item-lora {
-    margin-left: auto;
-    padding: 1px 8px;
-    font-size: var(--checkbox-label-text-size);
-}
-
-button.ml-item-lora + button.ml-remove {
-    margin-left: 0;
-}
-
 button.ml-remove {
     margin-left: auto;
     padding: 1px 9px;
@@ -803,39 +792,6 @@ button.ml-remove:hover {
     color: var(--error-text-color, #fff);
 }
 
-/* LoRA button under the caption, bottom-left (the resize handle has bottom-right).
-   In the flow, not absolute, so it never covers caption text; the caption gives up the height. */
-.ml-root .ml-box-lora {
-    flex: 0 0 auto;
-    align-self: flex-start;
-    margin: calc(2px * var(--ml-text-scale)) 0 calc(3px * var(--ml-text-scale)) calc(3px * var(--ml-text-scale));
-    box-sizing: border-box;
-    min-width: 0;
-    padding: calc(1px * var(--ml-text-scale)) calc(7px * var(--ml-text-scale));
-    border: none;
-    border-radius: 4px;
-    background: var(--background-fill-primary);
-    color: var(--body-text-color);
-    font-size: calc(12px * var(--ml-text-scale));
-    line-height: 1.5;
-    white-space: nowrap;
-    cursor: pointer;
-    opacity: 0.8;
-    transition:
-        opacity 0.15s ease,
-        background 0.15s ease,
-        color 0.15s ease;
-}
-
-.ml-root .ml-box:hover .ml-box-lora {
-    opacity: 1;
-}
-
-.ml-root .ml-box-lora:hover {
-    background: var(--button-primary-background-fill, #2563eb);
-    color: var(--button-primary-text-color, #fff);
-}
-
 /* reference-image buttons stay on one line */
 .ml-image .ml-row>button {
     white-space: nowrap;
@@ -1002,9 +958,8 @@ button.ml-remove:hover {
     cursor: default;
 }
 
-/* keep the box's type tag and + LoRA button above the resize handles */
-.ml-root .ml-box-tag,
-.ml-root .ml-box-lora {
+/* keep the box's type tag above the resize handles */
+.ml-root .ml-box-tag {
     position: relative;
     z-index: 2;
 }
