@@ -203,7 +203,7 @@ function mlCompilePrompt(input) {
 
     const summary = draft.summary;
 
-    fields(summary, new Set(["caption", "meta", "canvas", "palette"]), new Set(["caption"]), "summary");
+    fields(summary, new Set(["caption", "meta", "canvas"]), new Set(["caption"]), "summary");
 
     text(summary.caption, "summary.caption");
 
@@ -211,10 +211,8 @@ function mlCompilePrompt(input) {
         require(["single", "multi_panel", "collage"].includes(summary.canvas), "summary.canvas must be single, multi_panel or collage");
     }
 
-    for (const key of ["meta", "palette"]) {
-        if (key in summary) {
-            strings(summary[key], `summary.${key}`);
-        }
+    if ("meta" in summary) {
+        strings(summary.meta, "summary.meta");
     }
 
     const items = draft.items;
@@ -224,7 +222,7 @@ function mlCompilePrompt(input) {
     const compiledItems = items.map((item, index) => {
         const location = `items[${index}]`;
 
-        fields(item, new Set(["label", "caption", "bbox", "text", "tags", "palette"]), new Set(["label", "caption", "bbox"]), location);
+        fields(item, new Set(["label", "caption", "bbox", "text", "tags"]), new Set(["label", "caption", "bbox"]), location);
 
         require(["object", "character", "text"].includes(item.label), `${location}.label must be object, character or text`);
 
@@ -238,10 +236,8 @@ function mlCompilePrompt(input) {
             text(item.text, `${location}.text`);
         }
 
-        for (const key of ["tags", "palette"]) {
-            if (key in item) {
-                strings(item[key], `${location}.${key}`);
-            }
+        if ("tags" in item) {
+            strings(item.tags, `${location}.tags`);
         }
 
         const compiled = {};

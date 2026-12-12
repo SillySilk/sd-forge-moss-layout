@@ -22,12 +22,12 @@ onUiLoaded(() => {
     const state = {
         width: 1024,
         height: 1024,
-        summary: { caption: "", meta: "", extra: "", canvas: "single", palette: [] }, // + palette
+        summary: { caption: "", meta: "", extra: "", canvas: "single" },
         items: [],
     };
 
     const listRefs = new Map();
-    const openFields = new Set(); // "<item id>:tags|palette" editors the user opened
+    const openFields = new Set(); // "<item id>:tags" editors the user opened
     const canvasRefs = new Map();
     // on-screen stacking of canvas boxes, back to front. Only the display
     // changes; state.items keeps its order, since item numbers matter in the prompt.
@@ -56,7 +56,7 @@ onUiLoaded(() => {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
             if (mlBlankLayout(state)) return; // the builder opens blank; that must not wipe the last session
-            const items = state.items.map(({ label, caption, text, tags, palette, bbox }) => ({ label, caption, text, tags, palette, bbox }));
+            const items = state.items.map(({ label, caption, text, tags, bbox }) => ({ label, caption, text, tags, bbox }));
             storeSet(LAYOUT_KEY, JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items }));
         }, 300);
     }
@@ -82,7 +82,7 @@ onUiLoaded(() => {
         return el;
     }
 
-    // ----- tag and palette editors (lists cleaned by fields.js) -----
+    // ----- tag editor (lists cleaned by fields.js) -----
 
     // chips with a remove button, and a field where Enter or "," adds what was typed
     function chipEditor(initial, onChange) {
@@ -124,38 +124,6 @@ onUiLoaded(() => {
         return { el, get: () => cur.slice(), set: (list) => ((cur = list.slice()), (input.value = ""), render()) };
     }
 
-    // colour swatches (click one to remove it) and a + that opens the colour picker
-    function paletteEditor(initial, onChange) {
-        let cur = initial.slice();
-        const picker = h("input", { type: "color", class: "ml-palette-picker", tabindex: "-1", "aria-hidden": "true" });
-        const add = h("button", { type: "button", class: "ml-swatch-add", title: "Add a colour", "aria-label": "Add a colour" }, ["+"]);
-        const el = h("div", { class: "ml-palette" });
-        function render() {
-            el.textContent = "";
-            for (const hex of cur) {
-                const sw = h("button", { type: "button", class: "ml-swatch", title: `${hex}, click to remove`, "aria-label": `Remove colour ${hex}`, style: { background: hex } });
-                sw.addEventListener("click", () => {
-                    cur = cur.filter((c) => c !== hex);
-                    render();
-                    onChange(cur.slice());
-                });
-                el.appendChild(sw);
-            }
-            add.disabled = cur.length >= ML_MAX_COLOURS;
-            el.append(add, picker);
-        }
-        add.addEventListener("click", () => picker.click());
-        picker.addEventListener("change", () => {
-            const next = mlMergeList(cur, mlCleanPalette([picker.value]), ML_MAX_COLOURS);
-            if (next.length === cur.length) return;
-            cur = next;
-            render();
-            onChange(cur.slice());
-        });
-        render();
-        return { el, get: () => cur.slice(), set: (list) => ((cur = list.slice()), render()) };
-    }
-
     const growables = new Set();
 
     function autoGrow(el) {
@@ -190,7 +158,7 @@ onUiLoaded(() => {
     }
 
     function newItem() {
-        return { id: ++idCounter, label: "character", caption: "", text: "", tags: [], palette: [], bbox: defaultBbox() }; // was "object"; + tags/palette
+        return { id: ++idCounter, label: "character", caption: "", text: "", tags: [], bbox: defaultBbox() }; // was "object"; + tags
     }
 
     state.items.push(newItem());
@@ -223,10 +191,6 @@ onUiLoaded(() => {
 
     const sumCaption = h("textarea", { class: "ml-sum-caption", placeholder: "global caption", rows: "1" });
     const sumMeta = h("input", { type: "text", class: "ml-sum-meta", placeholder: "meta tags (comma separated)" });
-    const sumPalette = paletteEditor(state.summary.palette, (list) => {
-        state.summary.palette = list;
-        saveLayout();
-    });
     const sumExtra = h("textarea", { class: "ml-sum-extra", placeholder: "e.g. LoRA", rows: "3" }); // 3-line box, was a one-line input
     const loraBtn = h("button", { type: "button", class: "ml-lora-btn", title: "Pick a LoRA" }, ["+ LoRA"]);
     const canvasRadioInputs = [];
@@ -247,11 +211,8 @@ onUiLoaded(() => {
         h("label", { class: "ml-fld-label", for: "ml-sum-caption" }, ["Caption"]),
         sumCaption,
         // Meta and Extra on their own rows (Extra is ~3x wider), plus a LoRA picker
-        // Meta (the medium) and the image's colour palette side by side
-        h("div", { class: "ml-meta-row" }, [
-            h("div", { class: "ml-meta-col" }, [h("label", { class: "ml-fld-label", for: "ml-sum-meta" }, ["Meta · medium"]), sumMeta]),
-            h("div", { class: "ml-meta-col" }, [h("span", { class: "ml-fld-label" }, ["Palette"]), sumPalette.el]),
-        ]),
+        h("label", { class: "ml-fld-label", for: "ml-sum-meta" }, ["Meta · medium"]),
+        sumMeta,
         h("label", { class: "ml-fld-label", for: "ml-sum-extra" }, ["Extra"]),
         h("div", { class: "ml-row ml-extra-row" }, [sumExtra, loraBtn]),
     ]);
@@ -333,19 +294,17 @@ onUiLoaded(() => {
     const charDeleteBtn = h("button", { type: "button", class: "ml-char-delete" }, ["Delete"]);
     const charNewCharBtn = h("button", { type: "button", class: "ml-char-new-char", title: "Type a new character into this list" }, ["+ New character"]);
     const charMsg = h("div", { class: "ml-char-msg" });
-    // Advanced = the character's MOSS tags and palette; a new box gets them too
+    // Advanced = the character's MOSS tags; a new box gets them too
     const charTags = chipEditor([], () => {});
-    const charPalette = paletteEditor([], () => {});
     const charAdvBtn = h("button", { type: "button", class: "ml-char-adv-btn", "aria-expanded": "false" });
     const charAdvBody = h("div", { class: "ml-char-adv-body" }, [
         h("div", { class: "ml-char-adv-field" }, [h("span", { class: "ml-fld-label" }, ["Tags"]), charTags.el]),
-        h("div", { class: "ml-char-adv-field" }, [h("span", { class: "ml-fld-label" }, ["Palette"]), charPalette.el]),
     ]);
     const charAdv = h("div", { class: "ml-char-adv" }, [charAdvBtn, charAdvBody]);
     function setAdvOpen(open) {
         charAdvBody.classList.toggle("ml-hidden", !open);
         charAdvBtn.setAttribute("aria-expanded", String(open));
-        charAdvBtn.textContent = `${open ? "▾" : "▸"} Tags & palette`;
+        charAdvBtn.textContent = `${open ? "▾" : "▸"} Tags`;
         storeSet("ml-char-adv-open", open ? "1" : "0");
     }
     charAdvBtn.addEventListener("click", () => setAdvOpen(charAdvBody.classList.contains("ml-hidden")));
@@ -419,7 +378,6 @@ onUiLoaded(() => {
         charName.value = c ? c.name : "";
         charDesc.value = c ? c.description : "";
         charTags.set(c?.tags || []);
-        charPalette.set(c?.palette || []);
         charEditTitle.textContent = c ? `Editing · ${c.name}` : "New character";
         charDeleteBtn.classList.toggle("ml-hidden", !c);
         requestAnimationFrame(() => autoGrow(charDesc));
@@ -451,7 +409,6 @@ onUiLoaded(() => {
         const edit = h("button", { type: "button", class: "ml-cast-edit", title: "Edit this character" }, ["Edit"]);
         edit.addEventListener("click", () => openEditor(c));
         if (charState.example) edit.classList.add("ml-hidden");
-        const swatches = (c.palette || []).map((hex) => h("span", { class: "ml-cast-swatch", style: { background: hex }, title: hex }));
         const tags = (c.tags || []).map((t) => h("span", { class: "ml-cast-tag" }, [t]));
         const canDrag = !charState.example && !!charState.file && editingAbbr === null && charState.characters.length > 1;
         const card = h("div", { class: `ml-cast-card${inBoxes.length ? " ml-cast-in" : ""}${canDrag ? " ml-cast-draggable" : ""}` }, [
@@ -463,7 +420,7 @@ onUiLoaded(() => {
                     inBoxes.length ? h("span", { class: "ml-cast-where" }, [`in box ${inBoxes.map((n) => `#${n}`).join(", ")}`]) : null,
                 ]),
                 c.description ? h("div", { class: "ml-cast-desc" }, [c.description]) : null,
-                tags.length || swatches.length ? h("div", { class: "ml-cast-meta" }, [...tags, ...swatches]) : null,
+                tags.length ? h("div", { class: "ml-cast-meta" }, tags) : null,
                 h("div", { class: "ml-cast-btns" }, [newBox, into, toCaption, edit]),
             ]),
         ]);
@@ -613,7 +570,7 @@ onUiLoaded(() => {
         else charMessage("Everyone in this list is already in the main caption.");
     });
 
-    // "(ABBR)" into the selected box, with the character's tags and palette, and its line in the Summary caption
+    // "(ABBR)" into the selected box, with the character's tags, and its line in the Summary caption
     function putInSelectedBox(c, button) {
         const item = state.items.find((it) => it.id === selectedId);
         if (!item) {
@@ -624,12 +581,10 @@ onUiLoaded(() => {
         const n = state.items.indexOf(item) + 1;
         const boxNext = mlAddAbbr(item.caption, c.abbr);
         const tagsNext = mlMergeList(item.tags, c.tags || [], ML_MAX_TAGS);
-        const palNext = mlMergeList(item.palette, c.palette || [], ML_MAX_COLOURS);
-        const listsChanged = tagsNext.length !== item.tags.length || palNext.length !== item.palette.length;
+        const listsChanged = tagsNext.length !== item.tags.length;
         const labelChanged = item.label !== "character";
         if (boxNext !== null) item.caption = boxNext;
         item.tags = tagsNext;
-        item.palette = palNext;
         item.label = "character";
         if (boxNext !== null || listsChanged || labelChanged) renderAll(); // one undo step
         const lineAdded = addCharacterLine(c);
@@ -639,7 +594,7 @@ onUiLoaded(() => {
 
     charSaveBtn.addEventListener("click", async () => {
         try {
-            const data = await charRequest("/save", { name: charState.file, abbr: charAbbr.value, full_name: charName.value, description: charDesc.value, tags: charTags.get(), palette: charPalette.get() });
+            const data = await charRequest("/save", { name: charState.file, abbr: charAbbr.value, full_name: charName.value, description: charDesc.value, tags: charTags.get() });
             const abbr = charAbbr.value.trim();
             editingAbbr = null;
             applyFile(data);
@@ -891,14 +846,12 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         state.summary.meta = draft.summary.meta.join(", ");
         state.summary.canvas = draft.summary.canvas;
         state.summary.extra = draft.extra || ""; // was always ""
-        state.summary.palette = mlCleanPalette(draft.summary.palette);
         state.items = draft.items.map((item) => ({
             id: ++idCounter,
             label: item.label,
             caption: item.caption,
             text: item.text || "",
             tags: mlCleanTags(item.tags),
-            palette: mlCleanPalette(item.palette),
             bbox: item.bbox.slice(),
         }));
 
@@ -906,7 +859,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         heightInput.value = state.height;
         sumCaption.value = state.summary.caption;
         sumMeta.value = state.summary.meta;
-        sumPalette.set(state.summary.palette);
         sumExtra.value = state.summary.extra;
         autoGrow(sumCaption);
         autoGrow(sumExtra);
@@ -1791,16 +1743,16 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         remove.addEventListener("click", () => removeItem(item.id));
         // LoRA picker for this item's caption
         const itemLoraBtn = h("button", { type: "button", class: "ml-item-lora", title: "Add a LoRA to this item's caption" }, ["+ LoRA"]);
-        // MOSS tags and palette for this box, each behind a toggle (lit when the list has entries)
+        // MOSS tags for this box, behind a toggle (lit when the list has entries)
         const fieldBtns = [];
         const fieldPanels = [];
         const fieldEditors = {}; // so a caption edit can take a departed character's tags out of view
-        for (const [key, label, make] of [["tags", "Tags", chipEditor], ["palette", "Palette", paletteEditor]]) {
+        for (const [key, label, make] of [["tags", "Tags", chipEditor]]) {
             const btn = h("button", { type: "button", class: `ml-item-field ml-item-${key}`, "aria-pressed": "false" }, [label]);
             const editor = make(item[key], (list) => {
                 item[key] = list;
                 btn.classList.toggle("ml-has", list.length > 0);
-                recordHistory(); // each tag / colour change is its own undo step
+                recordHistory(); // each tag change is its own undo step
             });
             const panel = h("div", { class: `ml-item-fieldpanel ml-item-${key}-panel` }, [h("span", { class: "ml-fld-label" }, [label]), editor.el]);
             const openKey = `${item.id}:${key}`;
@@ -1875,12 +1827,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         return row;
     }
 
-    // once an edit to a box caption is done: a character no longer named there takes its tags and colours along
+    // once an edit to a box caption is done: a character no longer named there takes its tags along
     function dropAbsentCharacterLists(item) {
-        const next = mlDropAbsentLists(item.caption, item.tags, item.palette, charState.characters);
-        if (next.tags.length === item.tags.length && next.palette.length === item.palette.length) return;
-        item.tags = next.tags;
-        item.palette = next.palette;
+        const next = mlDropAbsentTags(item.caption, item.tags, charState.characters);
+        if (next.length === item.tags.length) return;
+        item.tags = next;
         const fields = listRefs.get(item.id)?.fieldEditors || {};
         for (const [key, f] of Object.entries(fields)) {
             f.editor.set(item[key]);
@@ -1934,11 +1885,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     redoBtn.addEventListener("click", () => restoreItems(undoHistory.redo()));
 
     // a new box of one type, stepped down-right of the last one so boxes don't pile up; with a character,
-    // "(ABBR)" opens its caption, it takes their tags and palette, and their line joins the Summary caption
+    // "(ABBR)" opens its caption, it takes their tags, and their line joins the Summary caption
     function addBox(label, c = null) {
         // the blank box the builder opens with gives way to the first real one
         const only = state.items.length === 1 ? state.items[0] : null;
-        if (only && !only.caption.trim() && !only.text.trim() && !only.tags.length && !only.palette.length) state.items = [];
+        if (only && !only.caption.trim() && !only.text.trim() && !only.tags.length) state.items = [];
         const item = newItem();
         item.label = label;
         const step = Math.round(Math.min(state.width, state.height) * 0.05);
@@ -1947,7 +1898,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         if (c) {
             item.caption = `(${c.abbr})`;
             item.tags = mlMergeList([], c.tags || [], ML_MAX_TAGS);
-            item.palette = mlMergeList([], c.palette || [], ML_MAX_COLOURS);
         }
         state.items.push(item);
         selectedId = item.id; // the next Into box or LoRA goes here
@@ -1975,7 +1925,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const off = Math.max(16, Math.round(Math.min(state.width, state.height) * 0.04));
         const nx1 = clamp(x1 + off, 0, Math.max(0, state.width - w));
         const ny1 = clamp(y1 + off, 0, Math.max(0, state.height - ht));
-        const copy = { ...src, tags: [...src.tags], palette: [...src.palette], id: ++idCounter, // own lists
+        const copy = { ...src, tags: [...src.tags], id: ++idCounter, // own lists
             bbox: [nx1, ny1, nx1 + w, ny1 + ht] };
         state.items.splice(index + 1, 0, copy);
         selectedId = copy.id; // the copy is the one the keys move next
@@ -2114,7 +2064,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         if (meta.length) summary.meta = meta;
         summary.canvas = state.summary.canvas;
         summary.caption = state.summary.caption;
-        if (state.summary.palette.length) summary.palette = state.summary.palette;
         return {
             width: state.width,
             height: state.height,
@@ -2125,7 +2074,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 const out = { label: item.label, caption: item.caption, bbox: item.bbox.map((n) => Math.round(n)) };
                 if (item.label === "text") out.text = item.text;
                 if (item.tags.length) out.tags = item.tags; // MOSS reads these per box
-                if (item.palette.length) out.palette = item.palette;
                 return out;
             }),
         };
@@ -2264,7 +2212,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         if (!(t === document.body || root.contains(t)) || isTyping(t)) return;
         const ctrl = ev.ctrlKey || ev.metaKey;
         const key = ev.key.toLowerCase();
-        // after a click in the side panel (a button, a tag ✕ or a colour swatch, which may
+        // after a click in the side panel (a button, a tag ✕, which may
         // vanish and leave the focus on the page), Delete / arrows / Ctrl+D must not act on the canvas box
         const fromPanel = side.contains(t) || (t === document.body && lastPointerInPanel);
         const item = fromPanel ? null : state.items.find((it) => it.id === selectedId);

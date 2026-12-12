@@ -1120,18 +1120,7 @@ button.ml-remove:hover {
     letter-spacing: 0;
 }
 
-/* tag chips and palette swatches (summary, boxes, characters) */
-.ml-meta-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-.ml-meta-col {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
+/* tag chips (boxes, characters) */
 .ml-chips {
     display: flex;
     flex-wrap: wrap;
@@ -1167,33 +1156,6 @@ button.ml-remove:hover {
     background: transparent !important;
     padding: 2px 0 !important;
     box-shadow: none !important;
-}
-.ml-palette {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    min-height: 30px;
-}
-.ml-root button.ml-swatch,
-.ml-root button.ml-swatch-add {
-    width: 26px;
-    height: 26px;
-    min-width: 0;
-    padding: 0;
-    border-radius: 3px;
-    border: 1px solid var(--border-color-primary, #34323a);
-}
-.ml-root button.ml-swatch-add {
-    border-style: dashed;
-    background: transparent;
-}
-.ml-palette-picker {
-    position: absolute;
-    width: 0;
-    height: 0;
-    opacity: 0;
-    pointer-events: none;
 }
 .ml-root button.ml-item-field.ml-has {
     border-color: var(--tom-gold-600, #b9861f);
@@ -1513,11 +1475,6 @@ button.ml-remove:hover {
     white-space: nowrap;
 }
 
-/* tag x and colour swatches keep their own small size inside the panel sections */
-.ml-root .ml-side .ml-section button.ml-swatch,
-.ml-root .ml-side .ml-section button.ml-swatch-add {
-    padding: 0;
-}
 .ml-root .ml-side .ml-section button.ml-chip-x {
     padding: 0 4px;
     border: 0;
@@ -2093,12 +2050,6 @@ button.ml-remove:hover {
     border: 1px solid #34323a;
     border-radius: 2px;
     padding: 1px 5px;
-}
-.ml-root .ml-side .ml-cast-swatch {
-    width: 14px;
-    height: 14px;
-    border: 1px solid #34323a;
-    border-radius: 2px;
 }
 .ml-root .ml-side .ml-cast-btns {
     display: flex;

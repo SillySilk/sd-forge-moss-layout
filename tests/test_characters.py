@@ -51,16 +51,15 @@ class StoreTest(unittest.TestCase):
         result = self.store.save_character("c", "mr", "Mira R.", "red coat")
         self.assertEqual(result["characters"], [{"abbr": "mr", "name": "Mira R.", "description": "red coat"}])
 
-    def test_save_tags_and_palette(self):
+    def test_save_tags(self):
         self.store.create("c")
-        result = self.store.save_character("c", "MR", "Example: Mira", "a red scarf", tags=["hat", " hat ", "Scarf", ""], palette=["#abcdef", "blue", "#ABCDEF"])
+        result = self.store.save_character("c", "MR", "Example: Mira", "a red scarf", tags=["hat", " hat ", "Scarf", ""])
         self.assertEqual(result["characters"][0]["tags"], ["hat", "Scarf"])
-        self.assertEqual(result["characters"][0]["palette"], ["#ABCDEF"])
         self.assertEqual(self.store.read("c")["characters"][0]["tags"], ["hat", "Scarf"], "kept on disk")
 
     def test_save_without_tags_writes_no_keys(self):
         self.store.create("c")
-        self.store.save_character("c", "MR", "Example: Mira", "a red scarf", tags=[], palette=["nope"])
+        self.store.save_character("c", "MR", "Example: Mira", "a red scarf", tags=[])
         with open(os.path.join(self.dir, "c.jbcast"), encoding="utf-8") as f:
             self.assertEqual(set(json.load(f)["characters"][0]), {"abbr", "name", "description"})
 
@@ -73,8 +72,14 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(CharacterError):
             self.store.import_file("b", json.dumps(bad))
 
-    def test_tags_or_palette_not_a_list_rejected(self):
-        for key, value in [("tags", "hat"), ("tags", 5), ("palette", "#ABCDEF"), ("palette", {"a": 1})]:
+    def test_old_palette_is_dropped(self):
+        data = cast(("MR", "Example: Mira", "x"))
+        data["characters"][0]["palette"] = ["#ABCDEF"]
+        result = self.store.import_file("old", json.dumps(data))
+        self.assertNotIn("palette", result["characters"][0])
+
+    def test_tags_not_a_list_rejected(self):
+        for key, value in [("tags", "hat"), ("tags", 5)]:
             data = cast(("MR", "Example: Mira", "x"))
             data["characters"][0][key] = value
             with self.assertRaises(CharacterError, msg=f"{key}={value!r}"):

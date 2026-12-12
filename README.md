@@ -17,9 +17,9 @@ Updates: **Extensions → Installed → Check for updates**.
 
 ## What it adds over the built-in JSON Builder
 
-- **Tags and palettes** for the whole image and for each box (MOSS fields, see below).
+- **Tags** for each box (a MOSS field, see below).
 - **Add box** row under the Send buttons: **+ Char** (pick who from the open character list), **+ Object**, **+ Text**.
-- **Characters:** save a character once (abbreviation, full name, description, optional tags and palette) in a
+- **Characters:** save a character once (abbreviation, full name, description, optional tags) in a
   `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
   **All cast → main caption** adds everyone's line at once.
 - **Image & Files** drawer under the canvas: reference image, size, scenes and prompts. Click its bar to open or close it.
@@ -40,7 +40,6 @@ Updates: **Extensions → Installed → Check for updates**.
 | `caption` | Summary, each box | The description. |
 | `meta` | Summary | Medium / genre words, e.g. `watercolor illustration`. Strong. |
 | `canvas` | Summary | `single`, `multi_panel` or `collage`. |
-| `palette` | Summary, each box | Up to 8 `#RRGGBB` colours. Weak. |
 | `tags` | Each box | Up to 16 keywords. Strong. Each box still needs a caption to send. |
 | `text` | Text boxes | The exact words to draw. |
 

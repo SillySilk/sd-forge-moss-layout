@@ -1,5 +1,5 @@
 # character library for the MOSS Layout.
-# A .jbcast file is JSON: {"version": 1, "characters": [{"abbr", "name", "description", optional "tags", "palette"}]},
+# A .jbcast file is JSON: {"version": 1, "characters": [{"abbr", "name", "description", optional "tags"}]},
 # plus an optional "example": true that makes the file read-only.
 import json
 import os
@@ -12,10 +12,9 @@ VERSION = 1
 ABBR_RE = re.compile(r"^[A-Za-z0-9]{1,5}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9 _-]{1,64}$")
 CHAR_KEYS = {"abbr", "name", "description"}
-OPTIONAL_KEYS = {"tags", "palette"}  # MOSS tags and #RRGGBB colours, copied into a box by "To box"
-COLOUR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+OPTIONAL_KEYS = {"tags"}  # MOSS tags, copied into a box by "To box"
+RETIRED_KEYS = {"palette"}  # older files may still hold it; read and dropped
 MAX_TAGS = 16
-MAX_COLOURS = 8
 
 
 class CharacterError(Exception):
@@ -54,11 +53,8 @@ def _check_character(c: dict) -> dict:
         if c.get(key) is not None and not isinstance(c[key], list):
             raise CharacterError(f"{abbr}: '{key}' must be a list.")
     tags = _unique([_clean(t) for t in c.get("tags") or [] if isinstance(t, str)], MAX_TAGS)
-    palette = _unique([p.strip().upper() for p in c.get("palette") or [] if isinstance(p, str) and COLOUR_RE.match(p.strip())], MAX_COLOURS)
     if tags:
         out["tags"] = tags
-    if palette:
-        out["palette"] = palette
     return out
 
 
@@ -89,8 +85,8 @@ def validate_cast(data) -> dict:
         raise CharacterError("'characters' must be a list.")
     cleaned, seen = [], set()
     for c in chars:
-        if not isinstance(c, dict) or not CHAR_KEYS <= set(c) <= CHAR_KEYS | OPTIONAL_KEYS:
-            raise CharacterError("Each character needs abbr, name and description, and may have tags and palette.")
+        if not isinstance(c, dict) or not CHAR_KEYS <= set(c) <= CHAR_KEYS | OPTIONAL_KEYS | RETIRED_KEYS:
+            raise CharacterError("Each character needs abbr, name and description, and may have tags.")
         c = _check_character(c)
         key = c["abbr"].lower()
         if key in seen:
@@ -164,10 +160,10 @@ class CharacterStore:
         self._write(file_name, data)
         return self._view(file_name, data)
 
-    def save_character(self, name: str, abbr: str, full_name: str, description: str, tags: list | None = None, palette: list | None = None) -> dict:
+    def save_character(self, name: str, abbr: str, full_name: str, description: str, tags: list | None = None) -> dict:
         file_name = normalize_name(name)
         data = self._writable(file_name)
-        new = _check_character({"abbr": abbr, "name": full_name, "description": description, "tags": tags, "palette": palette})
+        new = _check_character({"abbr": abbr, "name": full_name, "description": description, "tags": tags})
         chars = data["characters"]
         for i, c in enumerate(chars):
             if c["abbr"].lower() == new["abbr"].lower():

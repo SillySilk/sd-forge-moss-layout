@@ -1,7 +1,6 @@
-// MOSS-Image "tags" and "palette" lists for the MOSS Layout (used by main.js and decompile.js)
+// MOSS-Image "tags" lists for the MOSS Layout (used by main.js and decompile.js)
 
 const ML_MAX_TAGS = 16;
-const ML_MAX_COLOURS = 8;
 
 // a list with blanks and case-insensitive repeats removed, cut at max
 function mlMergeList(a, b, max) {
@@ -25,13 +24,6 @@ function mlCleanTags(list) {
 // typed text: tags are separated by commas or new lines
 function mlParseTags(text) {
     return mlCleanTags(String(text || "").split(/[,\n]/));
-}
-
-// only #rrggbb, written in capitals
-function mlCleanPalette(list) {
-    if (!Array.isArray(list)) return [];
-    const colours = list.filter((c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c.trim())).map((c) => c.trim().toUpperCase());
-    return mlMergeList(colours, [], ML_MAX_COLOURS);
 }
 
 // a pick from the LoRA tab is "<lora:name:weight>" plus the LoRA's trigger words, if it has any

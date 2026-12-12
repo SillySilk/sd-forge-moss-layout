@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "characters.js"), "utf8"), ctx);
-const { mlCaptionLine, mlCaptionHas, mlAppendCharacter, mlAddAbbr, mlDropAbsentLists } = ctx;
+const { mlCaptionLine, mlCaptionHas, mlAppendCharacter, mlAddAbbr, mlDropAbsentTags } = ctx;
 
 const c = { abbr: "MR", name: "Mira Reed", description: "green scarf" };
 
@@ -29,16 +29,16 @@ assert.strictEqual(mlAddAbbr("  waving", "MR"), "(MR) waving");
 assert.strictEqual(mlAddAbbr("(OB) and (mr) waving", "MR"), null, "already there");
 assert.strictEqual(mlAddAbbr("(OB) waving", "MR"), "(MR) (OB) waving");
 
-// a character gone from the box caption takes its tags and colours with it
+// a character gone from the box caption takes its tags with it
 const cast = [
-    { abbr: "MR", tags: ["green scarf", "Short Hair"], palette: ["#00AA00"] },
-    { abbr: "OB", tags: ["red coat", "short hair"], palette: ["#AA0000", "#00aa00"] },
+    { abbr: "MR", tags: ["green scarf", "Short Hair"] },
+    { abbr: "OB", tags: ["red coat", "short hair"] },
 ];
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const all = ["green scarf", "Short Hair", "red coat", "smiling"];
-assert.deepStrictEqual(plain(mlDropAbsentLists("(OB) waving", all, ["#00AA00", "#AA0000"], cast)), { tags: ["Short Hair", "red coat", "smiling"], palette: ["#00AA00", "#AA0000"] }, "shared stays, own typed stays");
-assert.deepStrictEqual(plain(mlDropAbsentLists("waving", all, ["#00AA00", "#AA0000", "#123456"], cast)), { tags: ["smiling"], palette: ["#123456"] }, "nobody left");
-assert.deepStrictEqual(plain(mlDropAbsentLists("(mr) and (OB)", all, ["#00AA00"], cast)), { tags: all, palette: ["#00AA00"] }, "both there");
-assert.deepStrictEqual(plain(mlDropAbsentLists("x", ["a"], [], [])), { tags: ["a"], palette: [] }, "no cast loaded");
+assert.deepStrictEqual(plain(mlDropAbsentTags("(OB) waving", all, cast)), ["Short Hair", "red coat", "smiling"], "shared stays, own typed stays");
+assert.deepStrictEqual(plain(mlDropAbsentTags("waving", all, cast)), ["smiling"], "nobody left");
+assert.deepStrictEqual(plain(mlDropAbsentTags("(mr) and (OB)", all, cast)), all, "both there");
+assert.deepStrictEqual(plain(mlDropAbsentTags("x", ["a"], [])), ["a"], "no cast loaded");
 
 console.log("characters.js: all assertions passed");

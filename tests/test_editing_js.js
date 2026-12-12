@@ -146,10 +146,8 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
 {
     const blank = { summary: { caption: "", meta: " ", extra: "" }, items: [{ caption: "", text: "" }] };
     assert.strictEqual(mlBlankLayout(blank), true, "fresh canvas");
-    assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "", tags: [], palette: [] }] }), true, "empty lists are still blank");
+    assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "", tags: [] }] }), true, "empty lists are still blank");
     assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "", tags: ["hat"] }] }), false, "a box tag");
-    assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "", palette: ["#112233"] }] }), false, "a box colour");
-    assert.strictEqual(mlBlankLayout({ ...blank, summary: { ...blank.summary, palette: ["#112233"] } }), false, "a summary colour");
     assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "" }, { caption: " ", text: "" }] }), true, "empty boxes only");
     assert.strictEqual(mlBlankLayout({ ...blank, summary: { ...blank.summary, caption: "a park" } }), false, "summary caption");
     assert.strictEqual(mlBlankLayout({ ...blank, summary: { ...blank.summary, extra: "<lora:x:1>" } }), false, "extra");
@@ -157,18 +155,16 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
     assert.strictEqual(mlBlankLayout({ ...blank, items: [{ caption: "", text: "SALE" }] }), false, "a box text");
 }
 
-// ----- tags and palette survive a page refresh -----
+// ----- tags survive a page refresh; an old palette is dropped -----
 {
     const saved = { width: 512, height: 512, summary: { caption: "a", meta: "", extra: "", canvas: "single", palette: ["#112233", "blue"] },
         items: [{ label: "object", caption: "c", text: "", tags: ["hat", " hat "], palette: ["#abcdef"], bbox: [0, 0, 64, 64] }] };
     const r = mlSavedLayout(JSON.stringify(saved));
-    eq(r.summary.palette, ["#112233"], "bad colour dropped");
+    assert.strictEqual("palette" in r.summary, false, "summary palette dropped");
     eq(r.items[0].tags, ["hat"], "tags cleaned");
-    eq(r.items[0].palette, ["#ABCDEF"], "palette cleaned");
+    assert.strictEqual("palette" in r.items[0], false, "box palette dropped");
     const old = mlSavedLayout(JSON.stringify({ width: 512, height: 512, summary: { caption: "a" }, items: [{ label: "object", caption: "c", bbox: [0, 0, 64, 64] }] }));
-    eq(old.summary.palette, [], "an old session has no palette");
     eq(old.items[0].tags, [], "an old session has no tags");
-    eq(old.items[0].palette, [], "an old session has no box palette");
 }
 
 console.log("editing.js: all assertions passed");

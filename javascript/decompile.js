@@ -51,8 +51,8 @@ function mlDecompilePrompt(input, width, height) {
             require(box.every((v) => typeof v === "number" && Number.isFinite(v)), `${location}.bbox must contain four finite numbers`);
             require(box[0] < box[2] && box[1] < box[3], `${location}.bbox must have positive width and height`);
 
-            // keep MOSS tags and palette (fields.js), as empty lists when absent
-            const clean = { label: item.label, caption: item.caption, bbox: box.slice(), tags: mlCleanTags(item.tags), palette: mlCleanPalette(item.palette) };
+            // keep MOSS tags (fields.js), as an empty list when absent; a palette is dropped
+            const clean = { label: item.label, caption: item.caption, bbox: box.slice(), tags: mlCleanTags(item.tags) };
 
             if (item.label === "text") {
                 require(typeof item.text === "string" && item.text.trim().length > 0, `${location}.text must be nonempty text`);
@@ -65,7 +65,7 @@ function mlDecompilePrompt(input, width, height) {
         return {
             width: draftWidth,
             height: draftHeight,
-            summary: { caption: summary.caption, meta, canvas, palette: mlCleanPalette(summary.palette) }, // + palette
+            summary: { caption: summary.caption, meta, canvas },
             items: cleanItems,
         };
     }
