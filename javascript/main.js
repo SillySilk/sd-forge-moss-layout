@@ -2232,4 +2232,35 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             if (entries.some((e) => e.isIntersecting)) syncFromTxt2img();
         }).observe(tab);
     if (window.ResizeObserver) new ResizeObserver(fitStage).observe(canvasSection);
+
+    // ----- inbox: a layout sent from another app (LoRA Forge), saved to JSONscenes first -----
+    let inboxBusy = false;
+    async function checkInbox() {
+        if (inboxBusy) return;
+        inboxBusy = true;
+        try {
+            const res = await fetch("/moss_layout/inbox");
+            if (!res.ok) return;
+            const { pending } = await res.json();
+            if (!pending) return;
+            if (state.items.length && !confirm("LoRA Forge sent a layout. Replace the current one?")) return;
+            const data = await sceneRequest(`/file?path=${encodeURIComponent(pending.scene)}`);
+            loadDraft(mlDecompilePrompt(data.content, NaN, NaN));
+            currentScene = data.path;
+            if (pending.image) {
+                // already at the layout's size: setBackground, not loadBackground, so the canvas stays as sent
+                const blob = await (await fetch(pending.image)).blob();
+                setBackground(blob, URL.createObjectURL(blob));
+            } else setBackground(null);
+            const tabButton = Array.from(gradioApp().querySelectorAll("#tabs button")).find((b) => b.textContent.trim() === "MOSS Layout");
+            if (tabButton) tabButton.click();
+            promptMessage(`Loaded ${data.path} from LoRA Forge`);
+        } catch (e) {
+            console.error("[MOSS Layout] inbox:", e);
+            promptMessage(`Couldn't load the layout from LoRA Forge: ${e.message}`, true);
+        } finally {
+            inboxBusy = false;
+        }
+    }
+    setInterval(checkInbox, 3000);
 });

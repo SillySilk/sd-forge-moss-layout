@@ -138,3 +138,33 @@ def scenes_api(_demo: gr.Blocks, app: FastAPI):
 
 
 script_callbacks.on_app_started(scenes_api)
+
+
+# inbox: another app saves a scene (above), then asks the open tab to load it
+from lib_moss_layout.inbox import Inbox, InboxError  # noqa: E402
+
+INBOX = Inbox()
+
+
+class InboxBody(BaseModel):
+    scene: str
+    image: str = ""  # data URL of the reference image, already at the layout's canvas size
+
+
+def inbox_api(_demo: gr.Blocks, app: FastAPI):
+    base = "/moss_layout/inbox"
+
+    @app.post(base)
+    def put_inbox(body: InboxBody):
+        try:
+            INBOX.put(body.scene, body.image)
+        except InboxError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"ok": True}
+
+    @app.get(base)
+    def take_inbox():
+        return {"pending": INBOX.take()}
+
+
+script_callbacks.on_app_started(inbox_api)
