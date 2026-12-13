@@ -2243,7 +2243,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             if (!res.ok) return;
             const { pending } = await res.json();
             if (!pending) return;
-            if (state.items.length && !confirm("LoRA Forge sent a layout. Replace the current one?")) return;
             const data = await sceneRequest(`/file?path=${encodeURIComponent(pending.scene)}`);
             loadDraft(mlDecompilePrompt(data.content, NaN, NaN));
             currentScene = data.path;
