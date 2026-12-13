@@ -248,6 +248,10 @@ onUiLoaded(() => {
     const promptMsg = h("div", { class: "ml-char-msg ml-prompt-msg" }); // why a load failed
     const saveJsonBtn = h("button", { type: "button", class: "ml-save-json" }, ["Save JSON"]);
     const loadJsonBtn = h("button", { type: "button", class: "ml-load-json" }, ["Load JSON"]);
+    // a send from LoRA Forge either replaces everything or keeps the boxes drawn here
+    const keepMineInput = h("input", { type: "checkbox", id: "ml-keep-mine" });
+    const keepMineRow = h("div", { class: "ml-row ml-keep-mine", title: "On: a send from LoRA Forge replaces only the boxes from the last send. Boxes you drew here stay, so a title or a main character stays put." }, [
+        keepMineInput, h("label", { for: "ml-keep-mine" }, ["Keep my boxes when LoRA Forge sends"])]);
     const loadImageBtn = h("button", { type: "button", class: "ml-load-image", title: "Trace boxes over an image; takes its resolution" }, ["Load Image"]);
     const clearImageBtn = h("button", { type: "button", class: "ml-clear-image", disabled: "" }, ["Clear Image"]);
     const fromT2IBtn = h("button", { type: "button", class: "ml-from-t2i", title: "Use txt2img's finished image (the selected one, else the latest) as the reference image" }, ["From txt2img"]);
@@ -750,6 +754,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
+        keepMineRow,
         h("div", { class: "ml-subhead" }, ["Prompts"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn]),
         h("div", { class: "ml-subhead" }, ["Session"]),
@@ -853,6 +858,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             text: item.text || "",
             tags: mlCleanTags(item.tags),
             bbox: item.bbox.slice(),
+            ...(item.sent ? { sent: true } : {}), // came from LoRA Forge: the next send replaces it
         }));
 
         widthInput.value = state.width;
@@ -1718,6 +1724,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         top.append(h("span", { class: "ml-item-num", title: "Item number in the prompt" }, [`#${state.items.indexOf(item) + 1}`]));
         top.append(...radios);
+        if (item.sent) top.append(h("span", { class: "ml-item-sent", title: "Sent from LoRA Forge: the next send replaces this box. Duplicate it to keep a copy." }, ["sent"]));
 
         const remove = h("button", { type: "button", class: "ml-remove", title: "Remove" }, ["\u00D7"]);
         remove.addEventListener("click", () => removeItem(item.id));
@@ -1902,7 +1909,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const off = Math.max(16, Math.round(Math.min(state.width, state.height) * 0.04));
         const nx1 = clamp(x1 + off, 0, Math.max(0, state.width - w));
         const ny1 = clamp(y1 + off, 0, Math.max(0, state.height - ht));
-        const copy = { ...src, tags: [...src.tags], id: ++idCounter, // own lists
+        const { sent, ...rest } = src; // a copy is the user's own, even of a sent box
+        const copy = { ...rest, tags: [...src.tags], id: ++idCounter, // own lists
             bbox: [nx1, ny1, nx1 + w, ny1 + ht] };
         state.items.splice(index + 1, 0, copy);
         selectedId = copy.id; // the copy is the one the keys move next
@@ -2244,7 +2252,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             const { pending } = await res.json();
             if (!pending) return;
             const data = await sceneRequest(`/file?path=${encodeURIComponent(pending.scene)}`);
-            loadDraft(mlDecompilePrompt(data.content, NaN, NaN));
+            const draft = mlDecompilePrompt(data.content, NaN, NaN);
+            const kept = keepMineInput.checked
+                ? mlMergeSent(state.items, state.width, state.height, draft.items, draft.width, draft.height) // editing.js
+                : draft.items.map((it) => ({ ...it, sent: true }));
+            loadDraft({ ...draft, items: kept });
             currentScene = data.path;
             if (pending.image) {
                 // already at the layout's size: setBackground, not loadBackground, so the canvas stays as sent
@@ -2261,5 +2273,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             inboxBusy = false;
         }
     }
+    keepMineInput.checked = storeGet("ml-keep-mine") === "1";
+    keepMineInput.addEventListener("change", () => storeSet("ml-keep-mine", keepMineInput.checked ? "1" : "0"));
     setInterval(checkInbox, 3000);
 });

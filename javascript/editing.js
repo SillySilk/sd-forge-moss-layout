@@ -196,3 +196,18 @@ function mlBlankLayout(layout) {
     const none = (list) => !Array.isArray(list) || list.length === 0; // tags count as content
     return empty(s.caption) && empty(s.meta) && empty(s.extra) && layout.items.every((it) => empty(it.caption) && empty(it.text) && none(it.tags));
 }
+
+// "Keep my boxes": the boxes after a send from another app (LoRA Forge). The last send's boxes
+// (marked `sent`) and hand-made boxes with no words go; the other hand-made boxes stay, scaled to
+// the new canvas so they keep their place, followed by the new boxes, marked `sent`. Ids are the caller's.
+function mlMergeSent(items, oldW, oldH, incoming, newW, newH) {
+    const sx = newW / oldW;
+    const sy = newH / oldH;
+    const made = (it) => (it.caption || "").trim() || (it.text || "").trim() || (Array.isArray(it.tags) && it.tags.length);
+    const kept = items.filter((it) => !it.sent && made(it)).map(({ id, sent, ...it }) => {
+        const [x1, y1, x2, y2] = it.bbox;
+        return { ...it, tags: [...(it.tags || [])], bbox: mlFixBox([x1 * sx, y1 * sy, x2 * sx, y2 * sy], newW, newH, 16) };
+    });
+    const added = incoming.map((it) => ({ ...it, tags: [...(it.tags || [])], bbox: it.bbox.slice(), sent: true }));
+    return [...kept, ...added];
+}

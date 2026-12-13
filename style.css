@@ -1010,6 +1010,21 @@ button.ml-remove:hover {
     margin-right: 2px;
 }
 
+/* a box sent from LoRA Forge: the next send replaces it */
+.ml-item-sent {
+    font-size: 10px;
+    padding: 0 5px;
+    border: 1px solid var(--border-color-primary);
+    border-radius: 8px;
+    opacity: 0.75;
+    margin-left: 4px;
+}
+
+.ml-keep-mine {
+    align-items: center;
+    gap: 6px;
+}
+
 /* snap guides while dragging */
 .ml-guide {
     position: absolute;

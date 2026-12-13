@@ -8,7 +8,7 @@ const ctx = vm.createContext({});
 // a top-level class is a global binding in the browser but not a context property here, so expose it
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "fields.js"), "utf8"), ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "editing.js"), "utf8") + "\nglobalThis.MlHistory = MlHistory;", ctx);
-const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout } = ctx;
+const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout, mlMergeSent } = ctx;
 const eq = (a, b, msg) => assert.deepStrictEqual(Array.from(a), b, msg);
 
 // ----- history -----
@@ -165,6 +165,28 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
     assert.strictEqual("palette" in r.items[0], false, "box palette dropped");
     const old = mlSavedLayout(JSON.stringify({ width: 512, height: 512, summary: { caption: "a" }, items: [{ label: "object", caption: "c", bbox: [0, 0, 64, 64] }] }));
     eq(old.items[0].tags, [], "an old session has no tags");
+}
+
+// ----- Keep my boxes: a send replaces the last send's boxes, never the hand-made ones -----
+{
+    const mine = { label: "text", caption: "title", text: "SALE", tags: [], bbox: [0, 0, 256, 64] };
+    const blank = { label: "character", caption: "", text: "", tags: [], bbox: [0, 0, 64, 64] };
+    const oldSent = { label: "object", caption: "old tree", text: "", tags: [], bbox: [300, 300, 400, 400], sent: true };
+    const incoming = [{ label: "character", caption: "a knight", text: "", tags: ["armor"], bbox: [100, 100, 300, 500] }];
+    const r = mlMergeSent([mine, oldSent, blank], 512, 512, incoming, 512, 512);
+    assert.strictEqual(r.length, 2, "last send and empty hand-made boxes are dropped");
+    assert.strictEqual(r[0].caption, "title", "hand-made boxes come first");
+    assert.strictEqual(r[0].sent, undefined, "a hand-made box stays unmarked");
+    eq(r[0].bbox, [0, 0, 256, 64], "same size: the hand-made box stays put");
+    assert.strictEqual(r[1].caption, "a knight");
+    assert.strictEqual(r[1].sent, true, "new boxes are marked as sent");
+    eq(r[1].tags, ["armor"]);
+    assert.notStrictEqual(r[0], mine, "copies, not the old objects");
+
+    const big = mlMergeSent([mine], 512, 512, [], 1024, 768);
+    eq(big[0].bbox, [0, 0, 512, 96], "a new canvas size keeps the box in the same relative spot");
+    const tags = mlMergeSent([{ ...blank, tags: ["hat"] }], 512, 512, [], 512, 512);
+    assert.strictEqual(tags.length, 1, "a box with only tags still counts as made");
 }
 
 console.log("editing.js: all assertions passed");
