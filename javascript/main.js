@@ -1645,13 +1645,31 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 });
                 return;
             }
-            bringToFront(item.id);
-            selectBox(item.id);
             if (ev.target.classList.contains("ml-box-handle")) return;
-            if (ev.target === tag) return;
-            if (ev.target.tagName === "TEXTAREA" && !ev.target.readOnly) return;
+            if (ev.target === tag || (ev.target.tagName === "TEXTAREA" && !ev.target.readOnly)) {
+                bringToFront(item.id);
+                selectBox(item.id);
+                return;
+            }
             ev.preventDefault();
-            startDrag(item, ev);
+            // a drag moves the box (on top); a plain click drops it one layer, under the
+            // next box beneath the pointer, so that box can be seen. The drop waits out a
+            // double-click, which opens the box's text for editing instead.
+            const at = { x: ev.clientX, y: ev.clientY };
+            clearTimeout(lowerTimer);
+            if (ev.detail >= 2) {
+                bringToFront(item.id);
+                selectBox(item.id);
+                return;
+            }
+            startDrag(item, ev, (moved) => {
+                if (moved) {
+                    bringToFront(item.id);
+                    selectBox(item.id);
+                    return;
+                }
+                lowerTimer = setTimeout(() => lowerOneLayer(item.id, at), DOUBLE_CLICK_MS);
+            });
         });
 
         if (item.id === selectedId) el.classList.add("ml-selected");
@@ -1684,6 +1702,26 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         applyStacking();
     }
 
+    const DOUBLE_CLICK_MS = 260;
+    let lowerTimer = null;
+
+    // the box drops just under the next box beneath the point, which is then selected;
+    // with nothing beneath it the box is only selected
+    function lowerOneLayer(id, at) {
+        const under = document.elementsFromPoint(at.x, at.y)
+            .filter((el) => el.classList?.contains("ml-box") && stage.contains(el))
+            .map((el) => Number(el.dataset.id));
+        const below = under[under.indexOf(id) + 1];
+        if (under.indexOf(id) < 0 || below === undefined) {
+            selectBox(id);
+            return;
+        }
+        stackOrder = stackOrder.filter((x) => x !== id);
+        stackOrder.splice(stackOrder.indexOf(below), 0, id);
+        applyStacking();
+        selectBox(below);
+    }
+
     function sendToBack(id) {
         stackOrder = stackOrder.filter((x) => x !== id);
         stackOrder.unshift(id);
@@ -1703,6 +1741,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     function createRow(item) {
         const row = h("div", { class: "ml-item", dataset: { id: String(item.id) } });
+        // clicking anywhere on the row brings its box to the top of the canvas
+        row.addEventListener("pointerdown", () => {
+            bringToFront(item.id);
+            selectBox(item.id);
+        }, true);
 
         const top = h("div", { class: "ml-item-top" });
         const radios = LABELS.map((label) => {
