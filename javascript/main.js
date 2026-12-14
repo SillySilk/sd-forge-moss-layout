@@ -1781,6 +1781,21 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 if (ref?.text && document.activeElement !== ref.text) ref.text.value = textInput.value;
             });
             row.appendChild(textInput);
+
+            // a ready-made style fills the caption; the words stay for the user to type
+            const style = h("select", { class: "ml-item-style", title: "Fill the caption with a text style. Words in CAPITALS spell best." }, [
+                h("option", { value: "" }, ["Text style…"]),
+                ...ML_TEXT_STYLES.map((s, i) => h("option", { value: String(i) }, [s.name])),
+            ]);
+            style.addEventListener("change", () => {
+                const picked = ML_TEXT_STYLES[Number(style.value)];
+                style.value = "";
+                if (!picked) return;
+                caption.value = picked.caption;
+                caption.dispatchEvent(new Event("input"));
+                caption.dispatchEvent(new Event("change"));
+            });
+            row.appendChild(style);
         }
 
         const placeholders = ["x1", "y1", "x2", "y2"];

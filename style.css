@@ -511,7 +511,8 @@ button.ml-remove:hover {
 }
 
 .ml-item-caption,
-.ml-item-text {
+.ml-item-text,
+.ml-root select.ml-item-style {
     width: 100%;
 }
 
