@@ -2087,3 +2087,20 @@ button.ml-remove:hover {
     color: var(--ml-muted);
     background: transparent;
 }
+
+/* a text box's style menu: at the bottom of the box, only while it is selected */
+.ml-root select.ml-box-style {
+    display: none;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    margin: 0;
+    padding: 2px 6px;
+    font-size: calc(12px * var(--ml-text-scale));
+    cursor: pointer;
+}
+
+.ml-root .ml-box.ml-selected select.ml-box-style {
+    display: block;
+}

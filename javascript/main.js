@@ -1421,6 +1421,30 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
     }
 
+    // a ready-made text style fills the caption; the words stay for the user to type
+    function textStyleMenu(item, cls) {
+        const menu = h("select", { class: cls, title: "Fill the caption with a text style. Words in CAPITALS spell best." }, [
+            h("option", { value: "" }, ["Text style…"]),
+            ...ML_TEXT_STYLES.map((s, i) => h("option", { value: String(i) }, [s.name])),
+        ]);
+        menu.addEventListener("change", () => {
+            const picked = ML_TEXT_STYLES[Number(menu.value)];
+            menu.value = "";
+            if (!picked) return;
+            item.caption = picked.caption;
+            const box = canvasRefs.get(item.id);
+            if (box?.caption) box.caption.value = item.caption;
+            const row = listRefs.get(item.id);
+            if (row?.captionInput) {
+                row.captionInput.value = item.caption;
+                autoGrow(row.captionInput);
+            }
+            recordHistory();
+            dropAbsentCharacterLists(item);
+        });
+        return menu;
+    }
+
     function makeEditable(item, field) {
         const ta = h("textarea", { class: "ml-field", placeholder: field, readonly: "", spellcheck: "false" });
         ta.value = item[field] || "";
@@ -1593,6 +1617,14 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             text = makeEditable(item, "text");
             text.classList.add("ml-box-text");
             el.appendChild(text);
+            // the style menu sits at the bottom of the box and shows while the box is selected
+            const style = textStyleMenu(item, "ml-box-style");
+            style.addEventListener("pointerdown", (ev) => {
+                ev.stopPropagation();
+                bringToFront(item.id);
+                selectBox(item.id);
+            });
+            el.appendChild(style);
         }
 
         // delete button in the top-right corner
@@ -1825,20 +1857,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             });
             row.appendChild(textInput);
 
-            // a ready-made style fills the caption; the words stay for the user to type
-            const style = h("select", { class: "ml-item-style", title: "Fill the caption with a text style. Words in CAPITALS spell best." }, [
-                h("option", { value: "" }, ["Text style…"]),
-                ...ML_TEXT_STYLES.map((s, i) => h("option", { value: String(i) }, [s.name])),
-            ]);
-            style.addEventListener("change", () => {
-                const picked = ML_TEXT_STYLES[Number(style.value)];
-                style.value = "";
-                if (!picked) return;
-                caption.value = picked.caption;
-                caption.dispatchEvent(new Event("input"));
-                caption.dispatchEvent(new Event("change"));
-            });
-            row.appendChild(style);
+            row.appendChild(textStyleMenu(item, "ml-item-style"));
         }
 
         const placeholders = ["x1", "y1", "x2", "y2"];
