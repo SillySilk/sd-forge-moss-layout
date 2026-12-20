@@ -56,7 +56,7 @@ onUiLoaded(() => {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
             if (mlBlankLayout(state)) return; // the builder opens blank; that must not wipe the last session
-            const items = state.items.map(({ label, caption, text, tags, bbox }) => ({ label, caption, text, tags, bbox }));
+            const items = state.items.map(({ label, caption, text, tags, bbox, sent }) => ({ label, caption, text, tags, bbox, sent }));
             storeSet(LAYOUT_KEY, JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items }));
         }, 300);
     }
@@ -1023,12 +1023,28 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         autoGrow(sumCaption);
     }
 
+    // trigger words by LoRA name, so a send that keeps the LoRA can keep its words in the caption too
+    function knownTriggers() {
+        try {
+            const v = JSON.parse(storeGet("ml-lora-triggers"));
+            return v && typeof v === "object" ? v : {};
+        } catch {
+            return {};
+        }
+    }
+
+    function rememberTriggers(tag, trigger) {
+        const [name] = mlLoraNames(tag); // fields.js
+        if (name) storeSet("ml-lora-triggers", JSON.stringify({ ...knownTriggers(), [name]: trigger }));
+    }
+
     // summary pick: tag in Extra, trigger words on the main caption's first line
     loraBtn.addEventListener("click", () =>
         openLoraPicker((pick) => {
             const { tag, trigger } = mlSplitLoraPick(pick);
             appendTag(sumExtra, tag);
             addTriggerWords(trigger);
+            rememberTriggers(tag, trigger);
         }),
     );
     loraClose.addEventListener("click", closeLoraPicker);
@@ -2330,10 +2346,18 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             if (!pending) return;
             const data = await sceneRequest(`/file?path=${encodeURIComponent(pending.scene)}`);
             const draft = mlDecompilePrompt(data.content, NaN, NaN);
-            const kept = keepMineInput.checked
-                ? mlMergeSent(state.items, state.width, state.height, draft.items, draft.width, draft.height) // editing.js
-                : draft.items.map((it) => ({ ...it, sent: true }));
-            loadDraft({ ...draft, items: kept });
+            const old = state.summary;
+            let caption = draft.summary.caption;
+            let extra = draft.extra || "";
+            if (pending.keep_lora) {
+                caption = mlPrependTriggerLine(caption, mlLoadedTriggers(old.extra, old.caption, knownTriggers())); // fields.js
+                extra = [old.extra.trim(), extra].filter(Boolean).join("\n");
+            }
+            if (pending.keep_characters) caption = mlKeepCharacterLines(caption, old.caption); // characters.js
+            const abbrs = [...charState.characters.map((c) => c.abbr), ...mlCharacterLines(old.caption).map((l) => l.slice(1, l.indexOf(")")))];
+            const keep = (it) => (keepMineInput.checked && !it.sent) || (pending.keep_characters && mlIsCharacterBox(it, abbrs));
+            const items = mlMergeSent(state.items, state.width, state.height, draft.items, draft.width, draft.height, keep); // editing.js
+            loadDraft({ ...draft, summary: { ...draft.summary, caption }, extra, items });
             currentScene = data.path;
             if (pending.image) {
                 // already at the layout's size: setBackground, not loadBackground, so the canvas stays as sent

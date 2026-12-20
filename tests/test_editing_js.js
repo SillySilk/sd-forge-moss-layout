@@ -165,6 +165,9 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
     assert.strictEqual("palette" in r.items[0], false, "box palette dropped");
     const old = mlSavedLayout(JSON.stringify({ width: 512, height: 512, summary: { caption: "a" }, items: [{ label: "object", caption: "c", bbox: [0, 0, 64, 64] }] }));
     eq(old.items[0].tags, [], "an old session has no tags");
+    assert.strictEqual("sent" in old.items[0], false);
+    const fromSend = mlSavedLayout(JSON.stringify({ width: 512, height: 512, summary: {}, items: [{ label: "object", caption: "c", bbox: [0, 0, 64, 64], sent: true }] }));
+    assert.strictEqual(fromSend.items[0].sent, true, "a restored box still knows it was sent");
 }
 
 // ----- Keep my boxes: a send replaces the last send's boxes, never the hand-made ones -----
@@ -187,6 +190,10 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
     eq(big[0].bbox, [0, 0, 512, 96], "a new canvas size keeps the box in the same relative spot");
     const tags = mlMergeSent([{ ...blank, tags: ["hat"] }], 512, 512, [], 512, 512);
     assert.strictEqual(tags.length, 1, "a box with only tags still counts as made");
+    const some = mlMergeSent([mine, oldSent], 512, 512, [], 512, 512, (it) => it.label === "object");
+    assert.strictEqual(some.length, 1, "the caller can choose which boxes stay");
+    assert.strictEqual(some[0].sent, true, "a kept sent box is still marked as sent");
+    assert.strictEqual(mlMergeSent([mine, oldSent], 512, 512, incoming, 512, 512, () => false).length, 1, "keeping nothing leaves only the new boxes");
 }
 
 console.log("editing.js: all assertions passed");

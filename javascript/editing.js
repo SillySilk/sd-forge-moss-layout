@@ -181,7 +181,7 @@ function mlSavedLayout(text) {
     for (const it of v.items) {
         if (!it || !["object", "character", "text"].includes(it.label)) return null;
         if (!Array.isArray(it.bbox) || it.bbox.length !== 4 || !it.bbox.every(Number.isFinite)) return null;
-        items.push({ label: it.label, caption: str(it.caption), text: str(it.text), tags: mlCleanTags(it.tags), bbox: mlFixBox(it.bbox, v.width, v.height, 16) }); // tags: fields.js
+        items.push({ label: it.label, caption: str(it.caption), text: str(it.text), tags: mlCleanTags(it.tags), bbox: mlFixBox(it.bbox, v.width, v.height, 16), ...(it.sent === true ? { sent: true } : {}) }); // tags: fields.js
     }
     const s = v.summary && typeof v.summary === "object" ? v.summary : {};
     const canvas = ["single", "multi_panel", "collage"].includes(s.canvas) ? s.canvas : "single";
@@ -197,14 +197,15 @@ function mlBlankLayout(layout) {
     return empty(s.caption) && empty(s.meta) && empty(s.extra) && layout.items.every((it) => empty(it.caption) && empty(it.text) && none(it.tags));
 }
 
-// "Keep my boxes": the boxes after a send from another app (LoRA Forge). The last send's boxes
-// (marked `sent`) and hand-made boxes with no words go; the other hand-made boxes stay, scaled to
-// the new canvas so they keep their place, followed by the new boxes, marked `sent`. Ids are the caller's.
-function mlMergeSent(items, oldW, oldH, incoming, newW, newH) {
+// The boxes after a send from another app (LoRA Forge). Boxes with no words go, and so do those
+// `keep` turns down; the rest stay, scaled to the new canvas so they keep their place, followed by
+// the new boxes, marked `sent`. By default ("Keep my boxes") the hand-made ones are kept, not the
+// last send's (marked `sent`). Ids are the caller's.
+function mlMergeSent(items, oldW, oldH, incoming, newW, newH, keep = (it) => !it.sent) {
     const sx = newW / oldW;
     const sy = newH / oldH;
     const made = (it) => (it.caption || "").trim() || (it.text || "").trim() || (Array.isArray(it.tags) && it.tags.length);
-    const kept = items.filter((it) => !it.sent && made(it)).map(({ id, sent, ...it }) => {
+    const kept = items.filter((it) => made(it) && keep(it)).map(({ id, ...it }) => {
         const [x1, y1, x2, y2] = it.bbox;
         return { ...it, tags: [...(it.tags || [])], bbox: mlFixBox([x1 * sx, y1 * sy, x2 * sx, y2 * sy], newW, newH, 16) };
     });

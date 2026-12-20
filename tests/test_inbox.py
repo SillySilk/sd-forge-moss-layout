@@ -15,8 +15,16 @@ class InboxTests(unittest.TestCase):
     def test_put_take_once(self):
         box = Inbox()
         box.put("Sent/a red ball.json", PNG)
-        self.assertEqual(box.take(), {"scene": "Sent/a red ball.json", "image": PNG})
+        self.assertEqual(box.take(), {"scene": "Sent/a red ball.json", "image": PNG,
+                                      "keep_lora": False, "keep_characters": False})
         self.assertIsNone(box.take())
+
+    def test_keep_options_travel_with_the_scene(self):
+        box = Inbox()
+        box.put("one.json", keep_lora=True, keep_characters=True)
+        pending = box.take()
+        self.assertTrue(pending["keep_lora"])
+        self.assertTrue(pending["keep_characters"])
 
     def test_newest_wins(self):
         box = Inbox()

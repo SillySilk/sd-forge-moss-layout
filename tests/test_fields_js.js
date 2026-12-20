@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "fields.js"), "utf8"), ctx);
-const { mlParseTags, mlCleanTags, mlMergeList, mlSplitLoraPick, mlPrependTriggerLine } = ctx;
+const { mlParseTags, mlCleanTags, mlMergeList, mlSplitLoraPick, mlPrependTriggerLine, mlLoraNames, mlLoadedTriggers } = ctx;
 const eq = (a, b, msg) => assert.deepStrictEqual(Array.from(a), b, msg);
 
 eq(mlParseTags(" old man, , Old Man,hat\nscarf "), ["old man", "hat", "scarf"], "split, trim, drop empties, dedupe ignoring case");
@@ -36,6 +36,16 @@ eq(mlMergeList(["a", "b"], ["c"], 2), ["a", "b"], "respects the cap");
     assert.strictEqual(mlPrependTriggerLine("A man walks.", ""), "A man walks.", "no trigger words");
     assert.strictEqual(mlPrependTriggerLine("Ink Sketch\nA man walks.", "ink sketch, crosshatch"), "crosshatch\nInk Sketch\nA man walks.", "words already there are not repeated");
     assert.strictEqual(mlPrependTriggerLine("x", "a, A, b"), "a, b\nx", "repeats inside the pick dropped");
+}
+
+// ----- Keep LoRA: the loaded LoRA's trigger words move to the new caption -----
+{
+    const known = { "ink style": "ink sketch, crosshatch", other: "neon" };
+    eq(mlLoraNames("<lora:ink style:0.8> x <lora:plain:1>"), ["ink style", "plain"]);
+    assert.strictEqual(mlLoadedTriggers("<lora:ink style:0.8>", "Ink Sketch, crosshatch\na park", known), "ink sketch, crosshatch");
+    assert.strictEqual(mlLoadedTriggers("<lora:ink style:0.8>", "crosshatch\na park", known), "crosshatch", "a deleted word stays deleted");
+    assert.strictEqual(mlLoadedTriggers("<lora:plain:1>", "neon", known), "", "no LoRA, no words");
+    assert.strictEqual(mlLoadedTriggers("", "neon", known), "");
 }
 
 console.log("fields.js: all assertions passed");

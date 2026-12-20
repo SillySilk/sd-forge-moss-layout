@@ -22,6 +22,26 @@ function mlAddAbbr(caption, abbr) {
     return rest ? `(${abbr}) ${rest}` : `(${abbr})`;
 }
 
+// the caption lines that load a character: "(MR) Mira Reed, green scarf"
+function mlCharacterLines(caption) {
+    return String(caption || "").split("\n").map((l) => l.trim()).filter((l) => /^\([A-Za-z0-9]{1,5}\)\s+\S/.test(l));
+}
+
+// a new caption with the old caption's character lines added below it, skipping any already there
+function mlKeepCharacterLines(caption, oldCaption) {
+    return mlCharacterLines(oldCaption).reduce((text, line) => {
+        if (mlCaptionHas(text, line.slice(1, line.indexOf(")")))) return text;
+        const head = text.trimEnd();
+        return head ? `${head}\n${line}` : line;
+    }, String(caption || ""));
+}
+
+// true for a box that holds a loaded character, or one drawn by hand as a character
+function mlIsCharacterBox(item, abbrs) {
+    if (abbrs.some((a) => mlCaptionHas(item.caption || "", a))) return true;
+    return item.label === "character" && !item.sent;
+}
+
 // a box's tags without those of characters its caption no longer names; what a character
 // still in the caption also has, and anything no character has, stays. Case is ignored.
 function mlDropAbsentTags(caption, tags, characters) {

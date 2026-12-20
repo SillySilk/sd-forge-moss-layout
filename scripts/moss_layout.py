@@ -149,6 +149,8 @@ INBOX = Inbox()
 class InboxBody(BaseModel):
     scene: str
     image: str = ""  # data URL of the reference image, already at the layout's canvas size
+    keep_lora: bool = False  # leave the loaded LoRA (Extra and its trigger words) in place
+    keep_characters: bool = False  # leave the loaded characters (caption lines and boxes) in place
 
 
 def inbox_api(_demo: gr.Blocks, app: FastAPI):
@@ -157,7 +159,7 @@ def inbox_api(_demo: gr.Blocks, app: FastAPI):
     @app.post(base)
     def put_inbox(body: InboxBody):
         try:
-            INBOX.put(body.scene, body.image)
+            INBOX.put(body.scene, body.image, body.keep_lora, body.keep_characters)
         except InboxError as e:
             raise HTTPException(status_code=400, detail=str(e))
         return {"ok": True}
@@ -165,6 +167,11 @@ def inbox_api(_demo: gr.Blocks, app: FastAPI):
     @app.get(base)
     def take_inbox():
         return {"pending": INBOX.take()}
+
+    # lets a sender check first: an older version would ignore the keep options and replace everything
+    @app.get(base + "/options")
+    def inbox_options():
+        return {"keep": ["lora", "characters"]}
 
 
 script_callbacks.on_app_started(inbox_api)

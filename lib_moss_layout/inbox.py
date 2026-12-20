@@ -18,7 +18,7 @@ class Inbox:
         self._lock = threading.Lock()
         self._pending = None
 
-    def put(self, scene: str, image: str = "") -> None:
+    def put(self, scene: str, image: str = "", keep_lora: bool = False, keep_characters: bool = False) -> None:
         scene = (scene or "").strip()
         if not scene:
             raise InboxError("scene is empty")
@@ -26,7 +26,7 @@ class Inbox:
         if image and (len(image) > MAX_IMAGE_CHARS or not DATA_URL_RE.match(image)):
             raise InboxError("image must be a PNG, JPEG or WebP data URL under 20 MB")
         with self._lock:
-            self._pending = {"scene": scene, "image": image}
+            self._pending = {"scene": scene, "image": image, "keep_lora": bool(keep_lora), "keep_characters": bool(keep_characters)}
 
     def take(self):
         with self._lock:

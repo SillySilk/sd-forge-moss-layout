@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "characters.js"), "utf8"), ctx);
-const { mlCaptionLine, mlCaptionHas, mlAppendCharacter, mlAddAbbr, mlDropAbsentTags } = ctx;
+const { mlCaptionLine, mlCaptionHas, mlAppendCharacter, mlAddAbbr, mlDropAbsentTags, mlCharacterLines, mlKeepCharacterLines, mlIsCharacterBox } = ctx;
 
 const c = { abbr: "MR", name: "Mira Reed", description: "green scarf" };
 
@@ -40,5 +40,16 @@ assert.deepStrictEqual(plain(mlDropAbsentTags("(OB) waving", all, cast)), ["Shor
 assert.deepStrictEqual(plain(mlDropAbsentTags("waving", all, cast)), ["smiling"], "nobody left");
 assert.deepStrictEqual(plain(mlDropAbsentTags("(mr) and (OB)", all, cast)), all, "both there");
 assert.deepStrictEqual(plain(mlDropAbsentTags("x", ["a"], [])), ["a"], "no cast loaded");
+
+// Keep characters: loaded characters' lines and boxes outlive a send
+const oldCap = "a park\n(MR) Mira Reed, green scarf\nWoman1: red hair\n(OB) Otto, red coat";
+assert.deepStrictEqual(plain(mlCharacterLines(oldCap)), ["(MR) Mira Reed, green scarf", "(OB) Otto, red coat"]);
+assert.strictEqual(mlKeepCharacterLines("a beach", oldCap), "a beach\n(MR) Mira Reed, green scarf\n(OB) Otto, red coat");
+assert.strictEqual(mlKeepCharacterLines("a beach\n(mr) Mira", oldCap), "a beach\n(mr) Mira\n(OB) Otto, red coat", "not added twice");
+assert.strictEqual(mlKeepCharacterLines("a beach", "a park"), "a beach");
+assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "(MR) waving", sent: true }, ["MR"]), true, "a loaded character in a sent box");
+assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "a woman", sent: true }, ["MR"]), false, "the last picture's own people go");
+assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "a woman" }, []), true, "drawn by hand");
+assert.strictEqual(mlIsCharacterBox({ label: "object", caption: "a tree" }, ["MR"]), false);
 
 console.log("characters.js: all assertions passed");

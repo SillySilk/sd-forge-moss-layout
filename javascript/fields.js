@@ -47,3 +47,16 @@ function mlPrependTriggerLine(caption, words) {
     if (!add.length) return body;
     return body ? `${add.join(", ")}\n${body}` : add.join(", ");
 }
+
+// the names of the LoRAs in an Extra text
+function mlLoraNames(extra) {
+    return [...String(extra || "").matchAll(/<lora:([^:>]+)/g)].map((m) => m[1].trim());
+}
+
+// the trigger words of the LoRAs in Extra that the main caption still holds (a word the user
+// deleted stays deleted). `known` maps a LoRA name to the trigger words it was picked with.
+function mlLoadedTriggers(extra, caption, known) {
+    const have = new Set(String(caption || "").split(/[,\n]/).map((w) => w.trim().toLowerCase()));
+    const words = mlLoraNames(extra).flatMap((n) => (Object.hasOwn(known, n) ? String(known[n]).split(",") : []));
+    return mlMergeList(words.map((w) => w.trim()).filter((w) => w && have.has(w.toLowerCase())), [], Infinity).join(", ");
+}
