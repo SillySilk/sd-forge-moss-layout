@@ -37,9 +37,10 @@ onUiLoaded(() => {
     let restoring = false;
     let selectedId = null;
 
-    // the resolution is part of each step: undoing a box change made by a resize must also undo the resize
+    // the resolution is part of each step: undoing a box change made by a resize must also undo the resize.
+    // So is the Summary: undoing a load, or a layout another app sent, brings the whole old layout back
     function itemsSnapshot() {
-        return JSON.stringify({ width: state.width, height: state.height, items: state.items });
+        return JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items: state.items });
     }
 
     function recordHistory(key = null) {
@@ -199,7 +200,7 @@ onUiLoaded(() => {
         const radio = h("input", { type: "radio", name: "ml-canvas", value: t, id, checked: state.summary.canvas === t });
         radio.addEventListener("change", () => {
             if (radio.checked) state.summary.canvas = t;
-            saveLayout();
+            recordHistory();
         });
         canvasRadioInputs.push(radio);
         return h("label", { class: "ml-radio", for: id }, [radio, t]);
@@ -408,6 +409,7 @@ onUiLoaded(() => {
         const toCaption = h("button", { type: "button", class: "ml-cast-caption", title: "Only add the character's line to the Summary caption" }, ["Caption"]);
         toCaption.addEventListener("click", () => {
             charMessage(addCharacterLine(c) ? `Added (${c.abbr}) to the caption.` : `(${c.abbr}) is already in the caption.`);
+            recordHistory();
             if (!mlCaptionHas(sumCaption.value, c.abbr)) flash(toCaption);
         });
         const edit = h("button", { type: "button", class: "ml-cast-edit", title: "Edit this character" }, ["Edit"]);
@@ -558,6 +560,7 @@ onUiLoaded(() => {
     });
 
     // the character's line joins the Summary caption; true if it was added
+    // the caller records the undo step, so a box and its line are one step
     function addCharacterLine(c) {
         const sumNext = mlAppendCharacter(sumCaption.value, c);
         if (!sumNext) return false;
@@ -570,6 +573,7 @@ onUiLoaded(() => {
 
     charAllBtn.addEventListener("click", () => {
         const added = sortedCharacters().filter((c) => addCharacterLine(c));
+        recordHistory();
         if (added.length) charMessage(`Added ${added.map((c) => `(${c.abbr})`).join(" ")} to the main caption.`);
         else charMessage("Everyone in this list is already in the main caption.");
     });
@@ -590,8 +594,9 @@ onUiLoaded(() => {
         if (boxNext !== null) item.caption = boxNext;
         item.tags = tagsNext;
         item.label = "character";
-        if (boxNext !== null || listsChanged || labelChanged) renderAll(); // one undo step
         const lineAdded = addCharacterLine(c);
+        if (boxNext !== null || listsChanged || labelChanged) renderAll(); // one undo step
+        else recordHistory();
         if (boxNext === null && !lineAdded && !listsChanged && !labelChanged) charMessage(`(${c.abbr}) is already in box #${n} and the caption.`);
         else charMessage(`Added (${c.abbr}) to box #${n}${lineAdded ? " and its line to the caption" : ""}.`);
     }
@@ -863,6 +868,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
         widthInput.value = state.width;
         heightInput.value = state.height;
+        showSummary();
+
+        fitStage();
+        renderAll();
+    }
+
+    function showSummary() {
         sumCaption.value = state.summary.caption;
         sumMeta.value = state.summary.meta;
         sumExtra.value = state.summary.extra;
@@ -871,9 +883,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         canvasRadioInputs.forEach((radio) => {
             radio.checked = radio.value === state.summary.canvas;
         });
-
-        fitStage();
-        renderAll();
     }
 
     function openDialog() {
@@ -1943,6 +1952,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         restoring = true;
         const saved = JSON.parse(snap);
         state.items = saved.items;
+        state.summary = saved.summary;
+        showSummary();
         if (saved.width !== state.width || saved.height !== state.height) {
             setPinned(true);
             widthInput.value = saved.width;
@@ -1979,9 +1990,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         state.items.push(item);
         selectedId = item.id; // the next Into box goes here
         bringToFront(item.id);
+        const lineAdded = c ? addCharacterLine(c) : false;
         renderAll(); // one undo step
         const n = state.items.length;
-        if (c) charMessage(`Made box #${n} for (${c.abbr})${addCharacterLine(c) ? " and added its line to the caption" : ""}.`);
+        if (c) charMessage(`Made box #${n} for (${c.abbr})${lineAdded ? " and added its line to the caption" : ""}.`);
     }
 
     function removeItem(id) {
@@ -2117,16 +2129,16 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     sumCaption.addEventListener("input", () => {
         state.summary.caption = sumCaption.value;
         autoGrow(sumCaption);
-        saveLayout();
+        recordHistory("summary:caption");
     });
     sumMeta.addEventListener("input", () => {
         state.summary.meta = sumMeta.value;
-        saveLayout();
+        recordHistory("summary:meta");
     });
     sumExtra.addEventListener("input", () => {
         state.summary.extra = sumExtra.value;
         autoGrow(sumExtra);
-        saveLayout();
+        recordHistory("summary:extra");
     });
 
     clearBtn.addEventListener("click", clearItems);

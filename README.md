@@ -23,7 +23,7 @@ Updates: **Extensions → Installed → Check for updates**.
   `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
   **All cast → main caption** adds everyone's line at once.
 - **Image & Files** drawer under the canvas: reference image, size, scenes and prompts. Click its bar to open or close it.
-- **Editing:** undo / redo (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
+- **Editing:** undo / redo of boxes, size and Summary (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
 - **Reference image** under the boxes: load a file, drop or paste (Ctrl+V) one onto the canvas, or take txt2img's finished image or img2img's input image (img2img's result if its input is empty; reading the input needs a Forge build that supports it, see Notes).
