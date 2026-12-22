@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Permanent+Marker&family=Pirata+One&family=Special+Elite&display=swap');
-
 .ml-root {
     display: flex;
     gap: 12px;
@@ -10,7 +8,6 @@
     color: var(--body-text-color);
     font-size: var(--body-text-size);
     line-height: 1.4;
-    --color-accent: var(--button-primary-border-color);
 }
 
 /* ----- canvas ----- */
@@ -106,7 +103,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     background: var(--color-accent);
-    color: var(--button-primary-text-color);
+    color: #0b1b2e;
 }
 
 /* the tag is a <select> */
@@ -1002,7 +999,7 @@ button.ml-remove:hover {
     flex: 0 0 auto;
     font-weight: 700;
     text-transform: none;
-    background: color-mix(in srgb, var(--color-accent) 70%, #000);
+    background: color-mix(in srgb, var(--color-accent) 78%, #000);
 }
 
 .ml-item-num {
@@ -1098,18 +1095,18 @@ button.ml-remove:hover {
     gap: 6px;
     align-items: center;
     padding: 4px 6px;
-    border: 1px solid var(--border-color-primary, #34323a);
-    border-radius: 3px;
-    background: var(--input-background-fill, #101013);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
+    background: var(--input-background-fill, #16304d);
 }
 .ml-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     padding: 1px 4px 1px 8px;
-    border: 1px solid var(--border-color-primary, #34323a);
+    border: 1px solid var(--ml-line);
     border-radius: 9px;
-    background: var(--button-secondary-background-fill, #26252b);
+    background: var(--ml-raised);
     font-size: 13px;
 }
 .ml-root button.ml-chip-x {
@@ -1117,7 +1114,7 @@ button.ml-remove:hover {
     padding: 0 4px;
     border: 0;
     background: transparent;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1;
 }
 .ml-chip-input {
@@ -1129,8 +1126,8 @@ button.ml-remove:hover {
     box-shadow: none !important;
 }
 .ml-root button.ml-item-field.ml-has {
-    border-color: var(--tom-gold-600, #b9861f);
-    color: var(--tom-gold-400, #dcac2e);
+    border-color: var(--ml-gold);
+    color: var(--ml-gold);
 }
 .ml-item-fieldpanel,
 .ml-char-adv-field {
@@ -1140,8 +1137,8 @@ button.ml-remove:hover {
     margin-top: 6px;
 }
 .ml-char-adv {
-    border: 1px dashed var(--tom-gold-700, #8a5a12);
-    border-radius: 3px;
+    border: 1px dashed var(--ml-line);
+    border-radius: 7px;
 }
 .ml-root button.ml-char-adv-btn {
     width: 100%;
@@ -1158,42 +1155,50 @@ button.ml-remove:hover {
 }
 
 /* =====================================================================
-   Thing-o-Matic side panel (2026-11-15)
-   Scoped to the side panel. Fonts and --tom-* colours come from Forge's user.css theme;
-   every value has a fallback so the panel still reads without it.
+   Thing-o-Matic look (2026-12-22): night blue with sunset accents.
+   The --tom-* colours and the two fonts come from Forge's user.css skin when it is there;
+   every value has a fallback so the tab looks the same without it.
    ===================================================================== */
+.ml-root {
+    --ml-gold: var(--tom-peach, #ffb27a);          /* chosen, active */
+    --ml-line: var(--tom-line, #2c4b6e);
+    --ml-ground: var(--tom-deep, #10233a);
+    --ml-ink: var(--tom-panel, #16304d);           /* panels */
+    --ml-raised: var(--tom-hover, #28496f);        /* buttons */
+    --ml-dark: var(--tom-ink, #0b1b2e);            /* writing on peach */
+    --ml-parch: var(--tom-cream, #fff3e2);
+    --ml-muted: var(--tom-quiet, #c3cedb);
+    --ml-red: var(--tom-red, #c9321f);
+    --ml-rose: var(--tom-rose, #ffab9c);
+    --ml-display: "Averia Serif Libre", Georgia, serif;
+    --ml-type: "Figtree", var(--font, sans-serif);
+    color: var(--ml-parch);
+}
 .ml-root .ml-side {
-    --ml-gold: var(--tom-gold-400, #dcac2e);
-    --ml-gold-deep: var(--tom-gold-700, #8a5a12);
-    --ml-ink: var(--tom-ink-800, #101013);
-    --ml-parch: var(--tom-parch-200, #e9e0cc);
-    --ml-muted: var(--tom-parch-400, #a89c7e);
-    --ml-display: "Pirata One", "Old English Text MT", Georgia, serif;
-    --ml-type: "Special Elite", "Courier New", monospace;
-    --ml-serif: "Crimson Pro", Georgia, serif;
-    gap: 16px;
-    font-family: var(--ml-serif);
+    gap: 14px;
+    font-family: var(--ml-type);
 }
 
-/* labels and buttons in typewriter caps */
-.ml-root .ml-side button,
-.ml-root .ml-side .ml-fld-label,
-.ml-root .ml-side label,
-.ml-root .ml-side .ml-subpanel-title {
+.ml-root .ml-side :is(button, label, .ml-fld-label, .ml-subpanel-title) {
     font-family: var(--ml-type);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
 }
 .ml-root .ml-side button {
-    border-radius: 3px;
-    font-weight: 400;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--ml-raised);
+    color: var(--ml-parch);
+    font-weight: 600;
+}
+.ml-root .ml-side button:not(:disabled):hover {
+    background: #355b87;
 }
 
-/* section titles in blackletter */
 .ml-root .ml-side .ml-section > .ml-section-title {
-    font-family: var(--ml-display);
-    font-size: 21px;
-    font-weight: 400;
+    font-family: var(--ml-type);
+    font-size: 17px;
+    font-weight: 700;
     letter-spacing: 0;
     text-transform: none;
     color: var(--ml-parch);
@@ -1201,60 +1206,12 @@ button.ml-remove:hover {
 .ml-root .ml-side .ml-section > .ml-section-title::before {
     display: none;
 }
-/* the two big panels: centred gold title between fleurons and fading rules */
-.ml-root .ml-side .ml-section > .ml-section-title.ml-ornate {
-    justify-content: center;
-    gap: 12px;
-    font-size: 27px;
-    line-height: 1.1;
-    color: var(--ml-gold);
-}
-.ml-root .ml-side .ml-section > .ml-section-title.ml-ornate::before,
-.ml-root .ml-side .ml-section > .ml-section-title.ml-ornate::after {
-    display: block;
-    content: "";
-    flex: 1;
-    width: auto;
-    height: 1px;
-    border-radius: 0;
-}
-.ml-root .ml-side .ml-section > .ml-section-title.ml-ornate::before {
-    background: linear-gradient(90deg, transparent, var(--ml-gold-deep));
-}
-.ml-root .ml-side .ml-section > .ml-section-title.ml-ornate::after {
-    background: linear-gradient(90deg, var(--ml-gold-deep), transparent);
-}
-.ml-root .ml-side .ml-sec-summary > .ml-section-title.ml-ornate {
-    font-size: 30px;
-}
-
-/* Summary and Objects: dark lit panels, gold rule on top, gold corner brackets */
-.ml-root .ml-side .ml-section.ml-sec-summary,
-.ml-root .ml-side .ml-section.ml-objects {
-    position: relative;
-    padding: 18px 18px 16px;
-    --ml-bracket: linear-gradient(var(--ml-gold-deep), var(--ml-gold-deep));
-    background:
-        var(--ml-bracket) 6px 6px / 14px 2px no-repeat,
-        var(--ml-bracket) 6px 6px / 2px 14px no-repeat,
-        var(--ml-bracket) calc(100% - 6px) 6px / 14px 2px no-repeat,
-        var(--ml-bracket) calc(100% - 6px) 6px / 2px 14px no-repeat,
-        var(--ml-bracket) 6px calc(100% - 6px) / 14px 2px no-repeat,
-        var(--ml-bracket) 6px calc(100% - 6px) / 2px 14px no-repeat,
-        var(--ml-bracket) calc(100% - 6px) calc(100% - 6px) / 14px 2px no-repeat,
-        var(--ml-bracket) calc(100% - 6px) calc(100% - 6px) / 2px 14px no-repeat,
-        var(--ml-ink);
-    border: 1px solid var(--tom-soot, #34323a);
-    border-radius: 4px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-}
-.ml-root .ml-side .ml-section.ml-sec-summary::before,
-.ml-root .ml-side .ml-section.ml-objects::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #8a5a12 12%, #d4972b 50%, #8a5a12 88%, transparent);
+.ml-root .ml-side .ml-section:is(.ml-sec-summary, .ml-objects) {
+    padding: 14px 16px 16px;
+    background: var(--ml-ink);
+    border: 0;
+    border-radius: 10px;
+    box-shadow: none;
 }
 
 /* sections inside Objects lose their own frame */
@@ -1267,114 +1224,61 @@ button.ml-remove:hover {
 .ml-root .ml-side .ml-objects > .ml-chars {
     margin-top: 6px;
     padding-top: 12px;
-    border-top: 1px solid var(--tom-soot, #34323a);
+    border-top: 1px solid var(--ml-line);
 }
 
 /* box rows: gold edge, big # number */
 .ml-root .ml-side .ml-item {
-    border-left: 3px solid var(--tom-gold-500, #caa02e);
-    border-radius: 3px;
+    background: var(--ml-ground);
+    border: 1px solid var(--ml-line);
+    border-radius: 8px;
 }
 .ml-root .ml-side .ml-item-num {
-    font-family: var(--ml-display);
-    font-size: 20px;
+    font-size: 17px;
     color: var(--ml-gold);
 }
 
-/* the go buttons: gold ingot and ember, large */
+/* the go buttons: one main action, one beside it */
 .ml-root .ml-side .ml-submit {
-    position: relative;
-    padding: 16px;
-    border: 1px solid #5e3a0a;
-    border-radius: 4px;
-    background: linear-gradient(180deg, rgba(202, 160, 46, 0.08), transparent);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
 }
-.ml-root .ml-side .ml-submit::before {
-    content: "\25C6  \25CE  \25C6";
-    position: absolute;
-    top: -9px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 0 10px;
-    background: var(--body-background-fill, #0a0a0c);
-    color: var(--ml-gold);
-    font-size: 13px;
-    line-height: 1.2;
-}
-.ml-root .ml-side .ml-submit .ml-send-t2i,
-.ml-root .ml-side .ml-submit .ml-send-i2i {
-    min-height: 72px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    border-width: 2px;
-    text-transform: none;
-    letter-spacing: 0;
-    transition: filter 0.12s ease, transform 0.12s ease;
+.ml-root .ml-side .ml-submit :is(.ml-send-t2i, .ml-send-i2i) {
+    min-height: 56px;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: 700;
+    transition: background-color 0.15s ease;
 }
 .ml-root .ml-side .ml-submit .ml-send-t2i {
-    background: linear-gradient(180deg, #f0cd5a 0%, #caa02e 55%, #a9781c 100%);
-    border-color: var(--ml-gold-deep);
-    color: #0a0a0c;
-    box-shadow: 0 0 0 1px rgba(230, 178, 44, 0.35), 0 0 26px rgba(230, 178, 44, 0.32), inset 0 1px 0 rgba(255, 240, 190, 0.6);
+    background: var(--ml-red);
+    color: #fff;
 }
-.ml-root .ml-side .ml-submit .ml-send-i2i {
-    background: linear-gradient(180deg, #d9613f 0%, #a8311e 58%, #842316 100%);
-    border-color: #5e160d;
-    color: #f1ead8;
-    box-shadow: 0 0 0 1px rgba(230, 178, 44, 0.3), 0 0 26px rgba(168, 49, 30, 0.55), inset 0 1px 0 rgba(255, 200, 170, 0.35);
-}
-.ml-root .ml-side .ml-submit .ml-send-t2i:hover,
-.ml-root .ml-side .ml-submit .ml-send-i2i:hover {
-    filter: brightness(1.08);
-}
-.ml-root .ml-side .ml-submit .ml-send-t2i:active,
-.ml-root .ml-side .ml-submit .ml-send-i2i:active {
-    transform: translateY(1px) scale(0.99);
-    filter: brightness(0.95);
-}
-.ml-root .ml-side .ml-send-label {
-    font-family: var(--ml-display);
-    font-size: 29px;
-    line-height: 1;
-}
-.ml-root .ml-side .ml-send-sub {
-    font-family: var(--ml-type);
-    font-size: 10px;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    opacity: 0.8;
+.ml-root .ml-side .ml-submit .ml-send-t2i:hover {
+    background: var(--tom-red-hover, #d63c28);
 }
 
-/* Reference image: quiet midnight panel; Prompt & size: plain ink */
-.ml-root .ml-side .ml-section.ml-image {
-    background: var(--tom-midnight-800, #0c1530);
-    border-color: var(--tom-midnight-700, #122146);
-    border-radius: 4px;
-}
-.ml-root .ml-side .ml-section.ml-prompt-size {
+.ml-root .ml-side .ml-section:is(.ml-image, .ml-prompt-size) {
     background: var(--ml-ink);
-    border-color: var(--tom-soot, #34323a);
-    border-radius: 4px;
+    border: 0;
+    border-radius: 10px;
 }
 .ml-root .ml-side .ml-res-row {
     flex-wrap: wrap;
 }
 .ml-root .ml-side .ml-prompt-size > .ml-res-row:nth-child(4) {
     padding-top: 8px;
-    border-top: 1px dashed var(--tom-soot, #34323a);
+    border-top: 1px dashed var(--ml-line);
 }
 .ml-root .ml-side .ml-follow {
     margin-left: auto;
-    font-family: "Permanent Marker", cursive;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ml-muted);
-    transform: rotate(-1.5deg);
 }
 .ml-root .ml-side .ml-follow.ml-pinned {
-    color: var(--tom-ember-300, #d9613f);
+    color: var(--ml-rose);
 }
 .ml-root .ml-side .ml-follow-btn.ml-hidden {
     display: none;
@@ -1383,25 +1287,15 @@ button.ml-remove:hover {
     color: var(--ml-gold);
 }
 
-/* ornament under the last panel */
-.ml-root .ml-side::after {
-    content: "\2619  \25CE  \2767";
-    flex: 0 0 auto;
-    text-align: center;
-    color: var(--ml-gold-deep);
-    font-size: 16px;
-    padding-bottom: 6px;
-}
-
-/* compact caps: labels and small buttons stay on one line */
+/* labels and small buttons stay on one line */
 .ml-root .ml-side label,
 .ml-root .ml-side .ml-fld-label {
-    font-size: 11px;
+    font-size: 13px;
 }
 .ml-root .ml-side .ml-item-top button,
 .ml-root .ml-side .ml-char-title-btns button,
 .ml-root .ml-side .ml-list-toolbar > button {
-    font-size: 11px;
+    font-size: 13px;
     padding: 5px 9px;
 }
 /* inside the Objects panel the list grows with its boxes; the side panel scrolls instead */
@@ -1419,8 +1313,7 @@ button.ml-remove:hover {
 
 /* every small button on one line in a narrow panel */
 .ml-root .ml-side .ml-section:not(.ml-submit) button {
-    font-size: 11px;
-    letter-spacing: 0.05em;
+    font-size: 13px;
     padding: 6px 8px;
     white-space: nowrap;
 }
@@ -1478,14 +1371,14 @@ button.ml-remove:hover {
     overflow: hidden;
     text-overflow: ellipsis;
     padding-inline: clamp(3px, 1.2cqi, 8px);
-    font-size: clamp(9px, 2.6cqi, 11px);
+    font-size: clamp(11px, 3cqi, 13px);
 }
 @container ml-prompt (max-width: 400px) {
     .ml-root .ml-side .ml-section.ml-prompt-size > .ml-prompt-btns {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .ml-root .ml-side .ml-section.ml-prompt-size > .ml-prompt-btns > button {
-        font-size: 11px;
+        font-size: 13px;
         padding-inline: 8px;
     }
 }
@@ -1519,83 +1412,32 @@ button.ml-remove:hover {
 }
 
 /* =====================================================================
-   Redesign (2026-11-28): bronze-framed canvas with the live prompt under it,
-   a knotwork gutter, and a side panel of Send / Add box / Summary / tabs.
+   Layout: canvas with the Image & Files drawer under it, and a side panel of
+   Send / Add box / Summary / tabs.
    ===================================================================== */
-.ml-root {
-    --ml-bronze: #b9822f;
-    --ml-bronze-deep: #8a5a12;
-    --ml-bronze-dark: #4a300a;
-    --ml-void: #0e0d0b;
-}
-
-/* ----- the canvas column ----- */
 .ml-root .ml-canvas {
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 6px 12px 12px;
-    background: radial-gradient(120% 50% at 50% 0%, rgba(212, 151, 43, 0.1), transparent 60%), #0a0a0c;
-    border: 1px solid #26252b;
-    border-radius: 4px;
-}
-.ml-frame-wrap {
-    position: relative;
-    flex: none;
-    margin: 34px;
+    padding: 12px;
+    background: var(--ml-ink);
+    border: 0;
+    border-radius: 10px;
+    box-shadow: none;
 }
 .ml-frame {
     position: relative;
+    flex: none;
+    margin: 0 0 12px;
     overflow: hidden;
-    border: 2px solid var(--ml-bronze-deep);
-    box-shadow: 0 0 0 6px var(--ml-void), 0 0 0 8px var(--ml-bronze), 0 0 0 9px var(--ml-bronze-dark), 0 14px 40px rgba(0, 0, 0, 0.8);
+    border-radius: 6px;
 }
 .ml-frame > .ml-stage {
     border: 0;
     box-sizing: border-box;
+    background-color: var(--ml-ground);
+    box-shadow: none;
 }
-.ml-knot-sprite {
-    position: absolute;
-    width: 0;
-    height: 0;
-    overflow: hidden;
-}
-.ml-knot {
-    position: absolute;
-    width: 68px;
-    height: 68px;
-    overflow: visible;
-    pointer-events: none;
-    z-index: 2;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
-}
-.ml-frame-wrap > .ml-knot-tl { left: -40px; top: -40px; }
-.ml-frame-wrap > .ml-knot-tr { right: -40px; top: -40px; }
-.ml-frame-wrap > .ml-knot-bl { left: -40px; bottom: -40px; }
-.ml-frame-wrap > .ml-knot-br { right: -40px; bottom: -40px; }
-.ml-frame-wrap > .ml-knot-bc { width: 54px; height: 54px; left: calc(50% - 27px); bottom: -34px; }
-
-/* ----- the knotwork gutter between canvas and controls ----- */
-.ml-gutter {
-    position: relative;
-    flex: 0 0 44px;
-    background: var(--ml-void);
-    border-left: 1px solid var(--ml-bronze-deep);
-    border-right: 1px solid var(--ml-bronze-deep);
-    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8);
-}
-.ml-gutter-cord {
-    position: absolute;
-    left: 20px;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: linear-gradient(var(--ml-bronze-dark), var(--ml-bronze) 50%, var(--ml-bronze-dark));
-}
-.ml-gutter > .ml-knot { width: 56px; height: 56px; left: -6px; }
-.ml-gutter > .ml-knot-g1 { top: 16%; }
-.ml-gutter > .ml-knot-g2 { top: calc(50% - 28px); }
-.ml-gutter > .ml-knot-g3 { bottom: 16%; }
 
 /* ----- Image & Files drawer, under the canvas; closed by default ----- */
 .ml-drawer {
@@ -1604,11 +1446,9 @@ button.ml-remove:hover {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    margin: 2px 0 6px;
-    padding: 10px 14px;
-    background: var(--ml-void);
-    border: 1px solid var(--ml-bronze-deep);
-    box-shadow: 0 0 0 4px var(--ml-void), 0 0 0 5px var(--ml-bronze-dark);
+    padding: 8px 12px;
+    background: var(--ml-ground);
+    border-radius: 8px;
 }
 .ml-drawer-head {
     display: flex;
@@ -1618,7 +1458,6 @@ button.ml-remove:hover {
     cursor: pointer;
     user-select: none;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--ml-bronze-dark);
 }
 .ml-drawer-closed .ml-drawer-head {
     padding-bottom: 0;
@@ -1626,35 +1465,27 @@ button.ml-remove:hover {
 }
 .ml-root .ml-drawer-title {
     margin: 0;
-    font-family: "Pirata One", "Old English Text MT", Georgia, serif;
-    font-size: 22px;
-    font-weight: 400;
-    line-height: 1;
-    color: #d4af37;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ml-parch);
 }
 .ml-drawer-sub {
-    font-family: "Special Elite", "Courier New", monospace;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #a89c7e;
+    font-size: 14px;
+    color: var(--ml-muted);
 }
 .ml-root .ml-drawer-fold {
     margin-left: auto;
     padding: 3px 9px;
-    background: #202025;
-    color: #e9e0cc;
-    border: 1px solid #34323a;
-    border-radius: 2px;
-    font-family: "Special Elite", "Courier New", monospace;
-    font-size: 11px;
-    font-weight: 400;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    background: var(--ml-raised);
+    color: var(--ml-parch);
+    border: 0;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 600;
 }
 .ml-root .ml-drawer-head:hover .ml-drawer-fold {
-    border-color: var(--ml-bronze);
-    background: #26252b;
+    background: #355b87;
 }
 /* the body borrows the side panel's look (class ml-side) but lays its two parts side by side */
 .ml-root .ml-side.ml-drawer-body {
@@ -1678,8 +1509,8 @@ button.ml-remove:hover {
     flex: 1 1 300px;
     min-width: 0;
     background: var(--ml-ink);
-    border-color: var(--tom-soot, #34323a);
-    border-radius: 4px;
+    border-color: var(--ml-line);
+    border-radius: 7px;
 }
 .ml-root .ml-side .ml-section.ml-drawer-part .ml-row {
     flex-wrap: wrap;
@@ -1695,33 +1526,30 @@ button.ml-remove:hover {
 .ml-root .ml-side .ml-addbar-label {
     flex: none;
     font-family: var(--ml-type);
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-size: 13px;
     color: var(--ml-muted);
 }
 .ml-root .ml-side .ml-addbar > button {
     flex: 1 1 0;
     min-width: 0;
     padding: 5px 6px;
-    font-size: 11px;
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    letter-spacing: 0.04em;
-    background: #202025;
+    background: var(--ml-raised);
     color: var(--ml-parch);
-    border: 1px solid #34323a;
+    border: 1px solid var(--ml-line);
 }
 .ml-root .ml-side .ml-addbar > button:hover {
-    border-color: var(--ml-gold-deep);
+    border-color: var(--ml-line);
 }
 .ml-root .ml-side .ml-addbar > .ml-add-char {
-    border-color: var(--ml-gold-deep);
+    border-color: var(--ml-line);
     color: var(--ml-gold);
 }
 .ml-root .ml-side .ml-addbar > .ml-add-char[aria-expanded="true"] {
-    background: rgba(212, 175, 55, 0.14);
+    background: rgb(255 178 122 / .12);
     border-color: var(--ml-gold);
 }
 .ml-root .ml-side .ml-addbar > .ml-undo,
@@ -1747,10 +1575,10 @@ button.ml-remove:hover {
     flex-direction: column;
     gap: 2px;
     padding: 6px;
-    background: #202025;
-    border: 1px solid var(--ml-gold-deep);
-    border-radius: 4px;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7);
+    background: var(--ml-raised);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
+    box-shadow: 0 14px 34px rgb(4 12 22 / .55);
 }
 .ml-root .ml-side .ml-char-pick.ml-hidden {
     display: none;
@@ -1758,9 +1586,7 @@ button.ml-remove:hover {
 .ml-root .ml-side .ml-char-pick-title {
     padding: 4px 8px;
     font-family: var(--ml-type);
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-size: 13px;
     color: var(--ml-muted);
 }
 .ml-root .ml-side .ml-char-pick-item {
@@ -1769,10 +1595,10 @@ button.ml-remove:hover {
     gap: 8px;
     padding: 6px 8px;
     border: 0;
-    border-radius: 2px;
+    border-radius: 7px;
     background: transparent;
     color: var(--ml-parch);
-    font-family: var(--ml-serif);
+    font-family: var(--ml-type);
     font-size: 14px;
     letter-spacing: 0;
     text-transform: none;
@@ -1780,23 +1606,21 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-char-pick-item:hover,
 .ml-root .ml-side .ml-char-pick-item:focus-visible {
-    background: rgba(212, 175, 55, 0.14);
+    background: rgb(255 178 122 / .12);
 }
 .ml-root .ml-side .ml-char-pick-where {
     margin-left: auto;
     font-family: var(--ml-type);
-    font-size: 10px;
+    font-size: 13px;
     color: var(--ml-gold);
 }
 .ml-root .ml-side .ml-char-pick-sep {
-    border-top: 1px solid #34323a;
+    border-top: 1px solid var(--ml-line);
     margin: 4px 0;
 }
 .ml-root .ml-side .ml-char-pick-item.ml-char-pick-empty {
     font-family: var(--ml-type);
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 13px;
     color: var(--ml-muted);
 }
 
@@ -1804,9 +1628,9 @@ button.ml-remove:hover {
 .ml-root .ml-side .ml-section.ml-tabs-section {
     padding: 0 12px 12px;
     background: var(--ml-ink);
-    border: 1px solid var(--tom-soot, #34323a);
-    border-radius: 4px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
+    box-shadow: none;
 }
 .ml-root .ml-side .ml-tabs {
     display: flex;
@@ -1818,11 +1642,10 @@ button.ml-remove:hover {
     padding: 10px 4px;
     background: transparent;
     border: 0;
-    border-bottom: 2px solid #34323a;
+    border-bottom: 2px solid var(--ml-line);
     border-radius: 0;
     color: var(--ml-muted);
-    font-size: 11px;
-    letter-spacing: 0.08em;
+    font-size: 13px;
 }
 .ml-root .ml-side .ml-section .ml-tab:hover {
     color: var(--ml-parch);
@@ -1833,7 +1656,7 @@ button.ml-remove:hover {
     border-bottom-color: var(--ml-gold);
 }
 .ml-root .ml-side .ml-tab-count {
-    color: var(--ml-gold-deep);
+    color: var(--ml-muted);
 }
 .ml-tabpanel {
     display: flex;
@@ -1845,9 +1668,9 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-subhead {
     margin-top: 4px;
-    font-family: var(--ml-display);
-    font-size: 18px;
-    color: var(--ml-gold);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ml-parch);
 }
 .ml-root .ml-side .ml-boxes-head {
     justify-content: space-between;
@@ -1867,10 +1690,9 @@ button.ml-remove:hover {
     flex-direction: column;
     gap: 6px;
     padding: 10px;
-    background: rgba(220, 172, 46, 0.08);
-    border: 1px solid var(--ml-gold-deep);
-    border-left: 3px solid var(--ml-gold);
-    border-radius: 4px;
+    background: rgb(255 178 122 / .12);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
 }
 .ml-root .ml-side .ml-cast-pick-label {
     color: var(--ml-gold);
@@ -1882,8 +1704,7 @@ button.ml-remove:hover {
     color: var(--ml-parch);
     background: var(--ml-ink);
     border: 1px solid var(--ml-gold);
-    border-radius: 3px;
-    box-shadow: 0 0 0 2px rgba(220, 172, 46, 0.15);
+    border-radius: 7px;
 }
 .ml-root .ml-side .ml-cast-files > button:not(.ml-char-file-trash) {
     flex: 1 1 0;
@@ -1906,8 +1727,8 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-section button.ml-char-all {
     background: var(--ml-gold);
-    color: #0a0a0c;
-    border-color: var(--ml-gold-deep);
+    color: var(--ml-dark);
+    border-color: var(--ml-line);
 }
 .ml-root .ml-side .ml-section button.ml-char-all:disabled {
     opacity: 0.4;
@@ -1922,9 +1743,9 @@ button.ml-remove:hover {
     display: flex;
     gap: 10px;
     padding: 8px;
-    background: #101013;
-    border: 1px solid #26252b;
-    border-radius: 4px;
+    background: var(--ml-ground);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
 }
 .ml-root .ml-side .ml-cast-card.ml-cast-draggable {
     cursor: grab;
@@ -1938,7 +1759,7 @@ button.ml-remove:hover {
     flex: none;
     align-self: center;
     margin-right: -4px;
-    color: #5c5a63;
+    color: #8ba0b8;
     font-size: 14px;
     letter-spacing: -3px;
     user-select: none;
@@ -1947,7 +1768,7 @@ button.ml-remove:hover {
     color: var(--ml-gold);
 }
 .ml-root .ml-side .ml-cast-card.ml-cast-in {
-    border-color: var(--ml-gold-deep);
+    border-color: var(--ml-line);
 }
 .ml-root .ml-side .ml-cast-disc {
     flex: none;
@@ -1958,21 +1779,21 @@ button.ml-remove:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #202025;
+    background: var(--ml-raised);
     color: var(--ml-gold);
     font-family: var(--ml-type);
-    font-size: 12px;
+    font-size: 13px;
 }
 .ml-root .ml-side .ml-cast-in .ml-cast-disc {
     background: var(--ml-gold);
-    color: #0a0a0c;
+    color: var(--ml-dark);
 }
 .ml-root .ml-side .ml-cast-disc.ml-cast-disc-sm {
     width: 24px;
     height: 24px;
-    font-size: 10px;
+    font-size: 13px;
     background: var(--ml-gold);
-    color: #0a0a0c;
+    color: var(--ml-dark);
 }
 .ml-root .ml-side .ml-cast-body {
     flex: 1 1 auto;
@@ -1994,15 +1815,13 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-cast-where {
     font-family: var(--ml-type);
-    font-size: 10px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 13px;
     color: var(--ml-gold);
     white-space: nowrap;
 }
 .ml-root .ml-side .ml-cast-desc {
     font-size: 13px;
-    color: #cfc4a6;
+    color: var(--ml-muted);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -2016,10 +1835,10 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-cast-tag {
     font-family: var(--ml-type);
-    font-size: 10px;
-    color: #cfc4a6;
-    border: 1px solid #34323a;
-    border-radius: 2px;
+    font-size: 13px;
+    color: var(--ml-muted);
+    border: 1px solid var(--ml-line);
+    border-radius: 7px;
     padding: 1px 5px;
 }
 .ml-root .ml-side .ml-cast-btns {
@@ -2032,8 +1851,8 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-section .ml-cast-btns > .ml-cast-newbox {
     background: var(--ml-gold);
-    color: #0a0a0c;
-    border-color: var(--ml-gold-deep);
+    color: var(--ml-dark);
+    border-color: var(--ml-line);
 }
 .ml-root .ml-side .ml-cast-btns > .ml-cast-edit {
     margin-left: auto;
@@ -2052,16 +1871,14 @@ button.ml-remove:hover {
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    background: #101013;
-    border: 1px solid var(--tom-ember-600, #842316);
-    border-radius: 4px;
+    background: var(--ml-ground);
+    border: 1px solid var(--ml-gold);
+    border-radius: 7px;
 }
 .ml-root .ml-side .ml-char-edit-title {
     font-family: var(--ml-type);
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--tom-ember-300, #d9613f);
+    font-size: 13px;
+    color: var(--ml-rose);
 }
 .ml-root .ml-side .ml-char-editor .ml-row {
     flex-wrap: nowrap;
@@ -2076,8 +1893,7 @@ button.ml-remove:hover {
 }
 .ml-root .ml-side .ml-section .ml-char-actions > .ml-char-delete {
     margin-left: auto;
-    color: var(--tom-ember-300, #d9613f);
-    border-color: var(--tom-ember-600, #842316);
+    color: var(--ml-rose);
 }
 .ml-root .ml-side .ml-char-actions > .ml-hidden {
     display: none;
@@ -2103,4 +1919,13 @@ button.ml-remove:hover {
 
 .ml-root .ml-box.ml-selected select.ml-box-style {
     display: block;
+}
+
+/* a box that must be filled in before Send works */
+.ml-root .ml-invalid.ml-invalid.ml-invalid {
+    border: 2px solid var(--ml-rose) !important;
+    background: var(--tom-error, #5a2320) !important;
+}
+.ml-root .ml-invalid.ml-invalid::placeholder {
+    color: #fff3e2;
 }

@@ -32,7 +32,7 @@ Updates: **Extensions → Installed → Check for updates**.
 - **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **Keep my boxes when LoRA Forge sends** (under Scenes) to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
 - **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels) and 12 dreamy collage layouts (3 to 6 vignettes with soft, cloud-edged openings in mist and light). Each names its boxes and says where they sit; fill in the `[FILL IN ...]` parts.
-- A **Thing-o-Matic** look: bronze Celtic knotwork around the canvas, gold and ember buttons, blackletter titles. The side panel keeps Summary open and puts Boxes / Cast in tabs.
+- A **Thing-o-Matic** look: night blue with sunset accents and one red Send button. The side panel keeps Summary open and puts Boxes / Cast in tabs.
 
 ## MOSS-Image fields it writes
 

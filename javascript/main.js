@@ -207,7 +207,7 @@ onUiLoaded(() => {
     });
 
     const summarySection = h("div", { class: "ml-section ml-sec-summary" }, [ // ml-sec-* = section tint
-        h("div", { class: "ml-section-title ml-ornate" }, ["Summary"]), // ml-ornate = fleuron title
+        h("div", { class: "ml-section-title" }, ["Summary"]),
         h("div", { class: "ml-row" }, canvasRadios),
         h("label", { class: "ml-fld-label", for: "ml-sum-caption" }, ["Caption"]),
         sumCaption,
@@ -229,9 +229,9 @@ onUiLoaded(() => {
     // the builder opens blank; this brings back the layout saved before the page loaded
     const restoreBtn = h("button", { type: "button", class: "ml-restore", title: "Bring back the layout from your last session", disabled: "" }, ["Restore last session"]);
 
-    // the go buttons, large, with a small line under the label
-    const sendT2I = h("button", { type: "button", class: "ml-send-t2i" }, [h("span", { class: "ml-send-label" }, ["Send to txt2img"]), h("span", { class: "ml-send-sub" }, ["pull the lever"])]);
-    const sendI2I = h("button", { type: "button", class: "ml-send-i2i" }, [h("span", { class: "ml-send-label" }, ["Send to img2img"]), h("span", { class: "ml-send-sub" }, ["rework the plate"])]);
+    // the go buttons, large
+    const sendT2I = h("button", { type: "button", class: "ml-send-t2i" }, ["Send to txt2img"]);
+    const sendI2I = h("button", { type: "button", class: "ml-send-i2i" }, ["Send to img2img"]);
     const submitSection = h("div", { class: "ml-section ml-submit" }, [sendT2I, sendI2I]);
 
     // one small row under the go buttons: a new box of each type, and undo / redo
@@ -773,33 +773,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // workflow order: go buttons, add a box, Summary (used on every image), then the tabs
     const side = h("div", { class: "ml-side" }, [submitSection, addBar, summarySection, tabsSection]);
 
-    // ----- bronze knotwork (Solomon's knots) around the canvas and down the gutter -----
-
-    const fromHtml = (html) => {
-        const t = document.createElement("template");
-        t.innerHTML = html.trim();
-        return t.content.firstElementChild;
-    };
-    const strand = (shape, body, hi) =>
-        [["#0e0d0b", 12], ["#4a300a", 9], [body, 6], [hi, 1.4, ' opacity=".7"']]
-            .map(([c, w, extra = ""]) => `<rect ${shape} rx="14" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`)
-            .join("");
-    const L1 = 'x="-30" y="-14" width="60" height="28"';
-    const L2 = 'x="-14" y="-30" width="28" height="60"';
-    const knotBody = '<use href="#ml-knot-l1"/><use href="#ml-knot-l2"/><use href="#ml-knot-l1" clip-path="url(#ml-knot-over)"/>';
-    const knotSprite = fromHtml(`<svg class="ml-knot-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
-        <clipPath id="ml-knot-over"><rect x="4" y="-24" width="20" height="20"/><rect x="-24" y="4" width="20" height="20"/></clipPath>
-        <g id="ml-knot-l1">${strand(L1, "#b9822f", "#f0c060")}</g>
-        <g id="ml-knot-l2">${strand(L2, "#a8722a", "#e0a94a")}</g>
-        <symbol id="ml-knot" viewBox="-40 -40 80 80">${knotBody}<circle r="2.4" fill="#f0c060"/></symbol>
-        <symbol id="ml-knot-d" viewBox="-40 -40 80 80"><g transform="rotate(45)">${knotBody}</g><circle r="2.4" fill="#f0c060"/></symbol>
-    </defs></svg>`);
-    const knot = (cls, diamond = true) => fromHtml(`<svg class="ml-knot ${cls}" aria-hidden="true" focusable="false"><use href="#ml-knot${diamond ? "-d" : ""}"/></svg>`);
-
-    // the stage sits in a bronze frame; zooming and panning stay inside it
+    // the stage sits in a frame; zooming and panning stay inside it
     const frame = h("div", { class: "ml-frame" }, [stage]);
-    const frameWrap = h("div", { class: "ml-frame-wrap" }, [frame, knot("ml-knot-tl"), knot("ml-knot-tr"), knot("ml-knot-bl"), knot("ml-knot-br"), knot("ml-knot-bc", false)]);
-    const gutter = h("div", { class: "ml-gutter", "aria-hidden": "true" }, [h("div", { class: "ml-gutter-cord" }), knot("ml-knot-g1"), knot("ml-knot-g2", false), knot("ml-knot-g3")]);
 
     // ----- Image & Files: a drawer under the canvas, closed until opened -----
 
@@ -819,7 +794,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     }
     drawerHead.addEventListener("click", () => setDrawerOpen(!drawerOpen));
 
-    canvasSection.append(frameWrap, drawer);
+    canvasSection.append(frame, drawer);
 
     // LoRA picker, mirroring the txt2img LoRA tab's cards
     const loraSearch = h("input", { type: "text", class: "ml-lora-search", placeholder: "Search..." });
@@ -841,7 +816,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const SCENE_API = "/moss_layout/scenes";
     let currentScene = ""; // path of the last scene loaded or saved, offered as the Save name
 
-    const root = h("div", { class: "ml-root" }, [knotSprite, canvasSection, gutter, side, modal, loraModal, imageInput, charImportInput]);
+    const root = h("div", { class: "ml-root" }, [canvasSection, side, modal, loraModal, imageInput, charImportInput]);
 
     tab.textContent = "";
     tab.appendChild(root);
@@ -1322,15 +1297,15 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     // ----- canvas sizing -----
 
-    // the stage fills the space the knots and the Image & Files drawer leave
-    const KNOT_ROOM = 34; // around the frame, for the corner knots
+    // the stage fills the space the Image & Files drawer leaves
+    const FRAME_GAP = 12; // .ml-frame's bottom margin
     function fitStage() {
         const cs = getComputedStyle(canvasSection);
         const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
         const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
         const reserve = drawer.offsetHeight || 44;
-        const cw = Math.max(1, canvasSection.clientWidth - padX - 2 * KNOT_ROOM);
-        const ch = Math.max(1, canvasSection.clientHeight - padY - 2 * KNOT_ROOM - reserve);
+        const cw = Math.max(1, canvasSection.clientWidth - padX);
+        const ch = Math.max(1, canvasSection.clientHeight - padY - FRAME_GAP - reserve);
         const ratio = state.width / state.height;
         let w = cw;
         let hgt = cw / ratio;
@@ -1342,7 +1317,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         frame.style.height = hgt + "px";
         stage.style.width = w + "px";
         stage.style.height = hgt + "px";
-        drawer.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w + 20, 360)) + "px";
+        drawer.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w, 360)) + "px";
         clampPan();
         resetView();
     }
@@ -2230,6 +2205,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             sendImageToImg2img();
         }
     }
+
+    // a box marked as missing clears once it has something in it (its twin on the canvas or in the list too)
+    root.addEventListener("input", () => {
+        root.querySelectorAll("textarea.ml-invalid, input.ml-invalid").forEach((el) => {
+            if (el.value.trim() !== "") el.classList.remove("ml-invalid");
+        });
+    });
 
     sendT2I.addEventListener("click", () => submit("t2i"));
     sendI2I.addEventListener("click", () => submit("i2i"));
