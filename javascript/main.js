@@ -1320,11 +1320,15 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         return true;
     }
 
+    const SLOW_FORGE_MS = 60000; // Forge can take this long to answer while it loads a model
+    const referenceMethod = () => document.querySelector("#setting_moss_do_reference input")?.value ?? "";
+    const stitchBox = () => document.querySelector(`#${stitchGallery().closest(".input-accordion").id}-visible-checkbox`);
+
+    // the gallery's own Clear empties it in the browser; Clear All References waits for Forge to answer
     async function clearStitch() {
         depthSrc = "";
         if (stitchCount() === 0) return;
-        const buttons = [...(stitchGallery().closest(".input-accordion")?.querySelectorAll("button") ?? [])];
-        buttons.find((b) => b.textContent.trim() === "Clear All References")?.click();
+        stitchGallery().querySelector('button[aria-label="Clear"]')?.click();
         if (!(await waitUntil(() => stitchCount() === 0 && stitchGallery().querySelector("input[type=file]"), 10000))) {
             throw new Error("the old reference pictures could not be cleared");
         }
@@ -1332,24 +1336,26 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     async function putInStitch(file) {
         if (!stitchGallery()) throw new Error("txt2img has no ImageStitch section");
+        const switchesItself = stitchCount() > 0 && stitchBox()?.checked;
         await clearStitch();
+        // a build that switches references off for an empty gallery must finish that first, or a late
+        // "off" could land after the new picture's "on"
+        if (switchesItself) await waitUntil(() => !stitchBox()?.checked, 5000);
         const input = stitchGallery().querySelector("input[type=file]");
         if (!input) throw new Error("ImageStitch did not take the depth map");
         const files = new DataTransfer();
         files.items.add(file);
         input.files = files.files;
         input.dispatchEvent(new Event("change", { bubbles: true }));
-        if (!(await waitUntil(() => stitchSrc(), 15000))) throw new Error("ImageStitch did not take the depth map");
+        if (!(await waitUntil(() => stitchSrc(), SLOW_FORGE_MS))) throw new Error("ImageStitch did not take the depth map");
         depthSrc = stitchSrc();
     }
 
     // some Forge builds switch references on by themselves when a picture arrives; elsewhere tick the
     // section here, and say so when the reference method still has to be picked by hand
     async function referencesOn() {
-        const method = () => document.querySelector("#setting_moss_do_reference input")?.value ?? "";
-        const box = document.querySelector(`#${stitchGallery().closest(".input-accordion").id}-checkbox input`);
-        const on = await waitUntil(() => box?.checked && method() === "ai-toolkit", 4000);
-        if (box && !box.checked) box.click();
+        const on = await waitUntil(() => stitchBox()?.checked && referenceMethod() === "ai-toolkit", 15000);
+        if (stitchBox() && !stitchBox().checked) stitchBox().click();
         return on;
     }
 
@@ -1377,8 +1383,9 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
             const map = await (await fetch(data.image)).blob();
             await putInStitch(new File([map], "depth.png", { type: "image/png" }));
-            const on = await referencesOn();
             if (!submit("t2i", `<lora:${data.lora}:1>`)) throw new Error("the layout could not be sent");
+            sendMessage("Sent. Waiting for Forge to switch references on…");
+            const on = await referencesOn();
             sendMessage(on ? "Sent with its depth map." : "Sent with its depth map. Set [Moss-Image] Reference Method to ai-toolkit before you generate.", !on);
         } catch (e) {
             sendMessage(`Couldn't send with depth: ${e.message}`, true);
