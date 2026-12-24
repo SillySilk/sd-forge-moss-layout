@@ -232,7 +232,9 @@ onUiLoaded(() => {
     // the go buttons, large
     const sendT2I = h("button", { type: "button", class: "ml-send-t2i" }, ["Send to txt2img"]);
     const sendI2I = h("button", { type: "button", class: "ml-send-i2i" }, ["Send to img2img"]);
-    const submitSection = h("div", { class: "ml-section ml-submit" }, [sendT2I, sendI2I]);
+    const sendDepth = h("button", { type: "button", class: "ml-send-depth", disabled: "", title: "Needs a reference image (Image & Files). Makes a depth map of it, so txt2img keeps its shapes, poses and placement with a new look" }, ["Send to txt2img + depth"]);
+    const submitSection = h("div", { class: "ml-section ml-submit" }, [sendT2I, sendI2I, sendDepth]);
+    const sendMsg = h("div", { class: "ml-char-msg ml-send-msg" }); // depth progress, or why it failed
 
     // one small row under the go buttons: a new box of each type, and undo / redo
     const addCharBtn = h("button", { type: "button", class: "ml-add-char", title: "New character box: pick who goes in it", "aria-haspopup": "true", "aria-expanded": "false" }, ["+ Char ▾"]);
@@ -771,7 +773,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const tabsSection = h("div", { class: "ml-section ml-tabs-section" }, [tabBar, boxesPanel, castPanel]);
 
     // workflow order: go buttons, add a box, Summary (used on every image), then the tabs
-    const side = h("div", { class: "ml-side" }, [submitSection, addBar, summarySection, tabsSection]);
+    const side = h("div", { class: "ml-side" }, [submitSection, sendMsg, addBar, summarySection, tabsSection]);
 
     // the stage sits in a frame; zooming and panning stay inside it
     const frame = h("div", { class: "ml-frame" }, [stage]);
@@ -1121,6 +1123,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // an <img> with a blob: URL, not a CSS data: URL, which Chrome silently drops past ~2 MB
     const bgEl = h("img", { class: "ml-bg", alt: "", draggable: "false" });
     let bgFile = null; // the loaded reference image, sent to img2img
+    let depthBusy = false; // a depth map is being made
 
     function setBackground(file, url) {
         if (bgEl.src.startsWith("blob:")) URL.revokeObjectURL(bgEl.src);
@@ -1130,6 +1133,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         stage.classList.toggle("ml-has-image", !!file);
         clearImageBtn.disabled = !file;
         imageOpacity.disabled = !file;
+        sendDepth.disabled = !file || depthBusy;
     }
 
     // preview only; the image sent to img2img stays untouched
@@ -1293,6 +1297,107 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const reader = new FileReader();
         reader.addEventListener("load", () => canvas.loadImage(reader.result));
         reader.readAsDataURL(bgFile);
+    }
+
+    // ----- depth: the reference image as a depth map in txt2img's ImageStitch -----
+
+    function sendMessage(text, isError = false) {
+        sendMsg.textContent = text;
+        sendMsg.classList.toggle("ml-char-error", isError);
+    }
+
+    const stitchGallery = () => document.getElementById("script_txt2img_imagestitch_integrated_ref_latent");
+    const stitchCount = () => stitchGallery()?.querySelectorAll(".thumbnail-item").length ?? 0;
+    const stitchSrc = () => stitchGallery()?.querySelector(".thumbnail-item img")?.src ?? "";
+    let depthSrc = ""; // the depth map this tab put in ImageStitch
+
+    async function waitUntil(test, ms) {
+        const end = Date.now() + ms;
+        while (!test()) {
+            if (Date.now() > end) return false;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return true;
+    }
+
+    async function clearStitch() {
+        depthSrc = "";
+        if (stitchCount() === 0) return;
+        const buttons = [...(stitchGallery().closest(".input-accordion")?.querySelectorAll("button") ?? [])];
+        buttons.find((b) => b.textContent.trim() === "Clear All References")?.click();
+        if (!(await waitUntil(() => stitchCount() === 0 && stitchGallery().querySelector("input[type=file]"), 10000))) {
+            throw new Error("the old reference pictures could not be cleared");
+        }
+    }
+
+    async function putInStitch(file) {
+        if (!stitchGallery()) throw new Error("txt2img has no ImageStitch section");
+        await clearStitch();
+        const input = stitchGallery().querySelector("input[type=file]");
+        if (!input) throw new Error("ImageStitch did not take the depth map");
+        const files = new DataTransfer();
+        files.items.add(file);
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        if (!(await waitUntil(() => stitchSrc(), 15000))) throw new Error("ImageStitch did not take the depth map");
+        depthSrc = stitchSrc();
+    }
+
+    // some Forge builds switch references on by themselves when a picture arrives; elsewhere tick the
+    // section here, and say so when the reference method still has to be picked by hand
+    async function referencesOn() {
+        const method = () => document.querySelector("#setting_moss_do_reference input")?.value ?? "";
+        const box = document.querySelector(`#${stitchGallery().closest(".input-accordion").id}-checkbox input`);
+        const on = await waitUntil(() => box?.checked && method() === "ai-toolkit", 4000);
+        if (box && !box.checked) box.click();
+        return on;
+    }
+
+    const readDataUrl = (file) =>
+        new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error("the reference image could not be read"));
+            reader.readAsDataURL(file);
+        });
+
+    async function submitDepth() {
+        if (!bgFile || depthBusy || !validate()) return;
+        depthBusy = true;
+        sendDepth.disabled = true;
+        sendMessage("Making the depth map…");
+        try {
+            const res = await fetch("/moss_layout/depth", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ image: await readDataUrl(bgFile) }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 404) throw new Error("restart Forge to finish installing this button");
+            if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+            const map = await (await fetch(data.image)).blob();
+            await putInStitch(new File([map], "depth.png", { type: "image/png" }));
+            const on = await referencesOn();
+            if (!submit("t2i", `<lora:${data.lora}:1>`)) throw new Error("the layout could not be sent");
+            sendMessage(on ? "Sent with its depth map." : "Sent with its depth map. Set [Moss-Image] Reference Method to ai-toolkit before you generate.", !on);
+        } catch (e) {
+            sendMessage(`Couldn't send with depth: ${e.message}`, true);
+        } finally {
+            depthBusy = false;
+            sendDepth.disabled = !bgFile;
+        }
+    }
+
+    // a plain send must not keep using the last depth map; pictures added by hand stay
+    async function submitPlain() {
+        if (!submit("t2i")) return;
+        sendMessage("");
+        if (!depthSrc || stitchCount() !== 1 || stitchSrc() !== depthSrc) return;
+        try {
+            await clearStitch();
+        } catch (e) {
+            sendMessage(`The last depth map is still in ImageStitch: ${e.message}`, true);
+        }
     }
 
     // ----- canvas sizing -----
@@ -2172,20 +2277,22 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         return invalid.length === 0;
     }
 
-    function submit(which) {
-        if (!validate()) return;
+    // true once the prompt and size are in; `lora` is a tag to add unless the prompt has that LoRA already
+    function submit(which, lora = "") {
+        if (!validate()) return false;
         let prompt = null;
 
         try {
             prompt = mlCompilePrompt(JSON.stringify(buildJson()));
         } catch (e) {
             alert(e);
-            return;
+            return false;
         }
 
         if (state.summary.extra.trim() !== "") {
             prompt += "\n" + state.summary.extra;
         }
+        if (lora && !prompt.includes(lora.slice(0, lora.lastIndexOf(":") + 1))) prompt += "\n" + lora;
 
         const promptEl = which === "t2i" ? t2i_prompt : i2i_prompt;
         const widthEl = which === "t2i" ? t2i_width : i2i_width;
@@ -2204,6 +2311,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             switch_to_img2img();
             sendImageToImg2img();
         }
+        return true;
     }
 
     // a box marked as missing clears once it has something in it (its twin on the canvas or in the list too)
@@ -2213,7 +2321,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
     });
 
-    sendT2I.addEventListener("click", () => submit("t2i"));
+    sendT2I.addEventListener("click", submitPlain);
+    sendDepth.addEventListener("click", submitDepth);
     sendI2I.addEventListener("click", () => submit("i2i"));
 
     // ----- init -----

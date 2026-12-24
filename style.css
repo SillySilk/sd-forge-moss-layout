@@ -532,6 +532,15 @@ button.ml-remove:hover {
     border: none;
 }
 
+.ml-submit {
+    flex-wrap: wrap;
+}
+
+.ml-submit .ml-send-depth {
+    flex: 1 1 100%;
+    border-color: var(--border-color-primary);
+}
+
 .ml-submit .ml-send-t2i,
 .ml-submit .ml-send-i2i {
     flex: 1 1 0;
@@ -539,7 +548,8 @@ button.ml-remove:hover {
 }
 
 .ml-submit .ml-send-t2i:hover,
-.ml-submit .ml-send-i2i:hover {
+.ml-submit .ml-send-i2i:hover,
+.ml-submit .ml-send-depth:not(:disabled):hover {
     border-color: var(--button-primary-border-color-hover);
 }
 
@@ -1251,6 +1261,16 @@ button.ml-remove:hover {
     font-size: 18px;
     font-weight: 700;
     transition: background-color 0.15s ease;
+}
+.ml-root .ml-side .ml-submit .ml-send-depth {
+    min-height: 40px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+}
+.ml-root .ml-side .ml-submit .ml-send-depth:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 .ml-root .ml-side .ml-submit .ml-send-t2i {
     background: var(--ml-red);

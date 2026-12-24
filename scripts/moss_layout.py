@@ -175,3 +175,37 @@ def inbox_api(_demo: gr.Blocks, app: FastAPI):
 
 
 script_callbacks.on_app_started(inbox_api)
+
+
+# depth: the reference image as a depth map, for MOSS's depth control LoRA
+from lib_moss_layout.depth import DEPTH_LORA, MODEL_FILE, DepthError, depth_map, png_data_url, read_image  # noqa: E402
+
+
+class DepthBody(BaseModel):
+    image: str  # data URL of the reference image
+
+
+def _has_lora(name: str) -> bool:
+    import networks  # Forge's LoRA extension
+
+    if name not in networks.available_networks:
+        networks.list_available_networks()  # it may have been added since startup
+    return name in networks.available_networks
+
+
+def depth_api(_demo: gr.Blocks, app: FastAPI):
+    from modules.paths_internal import models_path
+
+    model_path = os.path.join(models_path, "ControlNetPreprocessor", "depth_anything_v2", MODEL_FILE)
+
+    @app.post("/moss_layout/depth")
+    def make_depth(body: DepthBody):
+        try:
+            if not _has_lora(DEPTH_LORA):
+                raise DepthError(f"the depth LoRA is missing. Put {DEPTH_LORA}.safetensors in your LoRA folder")
+            return {"image": png_data_url(depth_map(read_image(body.image), model_path)), "lora": DEPTH_LORA}
+        except DepthError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+script_callbacks.on_app_started(depth_api)
