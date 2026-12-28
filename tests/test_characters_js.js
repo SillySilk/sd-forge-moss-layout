@@ -66,4 +66,37 @@ assert.strictEqual(mlIsCharacterBox({ label: "object", caption: "a tree" }, ["MR
     assert.deepStrictEqual(Array.from(out, (it) => Array.from(it.tags)), [["jacket", "freckles"], [], []]);
 }
 
+// a new picture: the scene goes, the LoRA and the characters stay as ticked
+{
+    const mira = { abbr: "MR", name: "Mira Reed", description: "a courier", tags: ["freckles"] };
+    const known = { ink: "Ink Sketch Showing, crosshatch" };
+    const box = (label, caption, more = {}) => ({ label, caption, text: "", tags: [], bbox: [0, 0, 9, 9], ...more });
+    const layout = {
+        summary: {
+            caption: "Ink sketch showing two people in a harbour <lora:glow:0.5>.\n(MR) Mira Reed, a courier They wear an orange coat.\nunknown man has short hair.",
+            extra: "<lora:ink:1> crisp",
+        },
+        items: [
+            box("character", "(MR) waves <lora:mira:1>. Left side.", { sent: true, tags: ["freckles"] }),
+            box("character", "unknown man stands", { sent: true }),
+            box("object", "a boat"),
+            box("character", ""),
+        ],
+    };
+    const run = (lora, characters, mine) => JSON.parse(JSON.stringify(ctx.mlKeepForNewPicture(layout, { lora, characters, mine }, [mira], known)));
+    const both = run(true, true, false);
+    assert.strictEqual(both.caption, "Ink Sketch Showing\n(MR) Mira Reed, a courier\n<lora:glow:0.5>");
+    assert.strictEqual(both.extra, "<lora:ink:1> crisp");
+    assert.deepStrictEqual(both.items, [{ label: "character", caption: "(MR) <lora:mira:1>", text: "", tags: ["freckles"], bbox: [0, 0, 9, 9] }]);
+    assert.deepStrictEqual(run(false, false, false), { caption: "", extra: "", items: [] });
+    assert.deepStrictEqual(run(false, true, false).items.map((i) => i.caption), ["(MR)"]);
+    assert.deepStrictEqual(run(false, false, true).items.map((i) => i.caption), ["a boat"], "boxes drawn here stay whole, empty ones go");
+    assert.strictEqual(layout.items[0].sent, true, "the old layout is untouched, for undo");
+
+    const kept = (items, made, caption = "(MR) Mira Reed, a courier") => Array.from(ctx.mlKeptAbbrs(items, caption, [], made));
+    assert.deepStrictEqual(kept([box("character", "(MR)")], [box("character", "Man1 stands")]), ["MR"]);
+    assert.deepStrictEqual(kept([box("character", "(MR)")], [box("character", "(MR) waves")]), [], "found again");
+    assert.deepStrictEqual(kept([box("character", "(MR) waves", { sent: true })], []), [], "the last run's own find");
+    assert.deepStrictEqual(kept([], []), ["MR"], "only a line in the caption");
+}
 console.log("characters.js: all assertions passed");

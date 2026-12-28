@@ -36,6 +36,47 @@ function mlKeepCharacterLines(caption, oldCaption) {
     }, String(caption || ""));
 }
 
+// the initials of every character that is loaded: the open list's, and those with a line in the caption
+function mlLoadedAbbrs(caption, characters) {
+    return [...characters.map((c) => c.abbr), ...mlCharacterLines(caption).map((l) => l.slice(1, l.indexOf(")")))];
+}
+
+// a character's line without what they wore in the last picture ("They wear ..."), which Boxes from picture adds
+function mlWithoutOutfit(line, characters) {
+    const saved = characters.map(mlCaptionLine).find((l) => line.startsWith(l) && /^\.?\s+They (wear|are) /.test(line.slice(l.length)));
+    return saved || line;
+}
+
+// what stays of a layout when a new picture is loaded. LoRA: its tags, Extra and trigger words. Characters: their
+// lines, and their boxes with only their initials and tags. Mine: the boxes drawn here, whole. The rest was about the old picture.
+function mlKeepForNewPicture(layout, keep, characters, knownTriggers) {
+    const old = layout.summary;
+    const abbrs = mlLoadedAbbrs(old.caption, characters);
+    const lines = keep.characters ? mlCharacterLines(old.caption).map((l) => mlWithoutOutfit(l, characters)) : [];
+    const tags = keep.lora ? mlLoraTags(old.caption) : [];
+    const body = [...lines, tags.filter((t) => !lines.some((l) => l.includes(t))).join(" ")].filter(Boolean).join("\n");
+    const triggers = keep.lora ? mlLoadedTriggers(`${old.extra} ${tags.join(" ")}`, old.caption, knownTriggers) : "";
+    const items = [];
+    for (const it of layout.items) {
+        const named = [...new Set(abbrs)].filter((a) => mlCaptionHas(it.caption || "", a));
+        if (keep.mine && !it.sent && ((it.caption || "").trim() || (it.text || "").trim() || it.tags?.length)) items.push(it);
+        else if (keep.characters && it.label === "character" && named.length) {
+            const { sent, ...rest } = it; // kept on purpose, so the next Boxes from picture leaves it too
+            items.push({ ...rest, caption: [...named.map((a) => `(${a})`), ...(keep.lora ? mlLoraTags(it.caption) : [])].join(" ") });
+        }
+    }
+    return { caption: mlPrependTriggerLine(body, triggers), extra: keep.lora ? old.extra : "", items };
+}
+
+// the characters Boxes from picture leaves in place: those with a line or box from before this picture, unless
+// it found them again. The last run's own finds (boxes marked `sent`) make way for the new ones.
+function mlKeptAbbrs(items, caption, characters, made) {
+    const inBoxes = (list, a) => list.some((it) => mlCaptionHas(it.caption || "", a));
+    const own = items.filter((it) => !it.sent);
+    const sent = items.filter((it) => it.sent);
+    return mlLoadedAbbrs(caption, characters).filter((a) => !inBoxes(made, a) && (inBoxes(own, a) || !inBoxes(sent, a)));
+}
+
 // true for a box that holds a loaded character, or one drawn by hand as a character
 function mlIsCharacterBox(item, abbrs) {
     if (abbrs.some((a) => mlCaptionHas(item.caption || "", a))) return true;

@@ -282,10 +282,16 @@ onUiLoaded(() => {
     const promptMsg = h("div", { class: "ml-char-msg ml-prompt-msg" }); // why a load failed
     const saveJsonBtn = h("button", { type: "button", class: "ml-save-json" }, ["Save JSON"]);
     const loadJsonBtn = h("button", { type: "button", class: "ml-load-json" }, ["Load JSON"]);
-    // a send from LoRA Forge either replaces everything or keeps the boxes drawn here
-    const keepMineInput = h("input", { type: "checkbox", id: "ml-keep-mine" });
-    const keepMineRow = h("div", { class: "ml-row ml-keep-mine", title: "On: a send from LoRA Forge, or Boxes from picture, replaces only the boxes that came that way last time. Boxes you drew here stay, so a title or a main character stays put." }, [
-        keepMineInput, h("label", { for: "ml-keep-mine" }, ["Keep my boxes when LoRA Forge sends or makes boxes"])]);
+    // what stays when a new picture is loaded, or its boxes are made
+    const keepLoraInput = h("input", { type: "checkbox" });
+    const keepCharsInput = h("input", { type: "checkbox" });
+    const keepMineInput = h("input", { type: "checkbox" });
+    const keepRow = h("div", { class: "ml-row ml-boxes-opts" }, [
+        h("span", { class: "ml-fld-label", title: "Loading a picture clears the old boxes and captions. Ticked things stay. Undo brings the rest back" }, ["Keep"]),
+        h("label", { title: "The LoRA tags, its trigger words and Extra stay when a new picture is loaded" }, [keepLoraInput, "LoRA"]),
+        h("label", { title: "Loaded characters stay when a new picture is loaded or boxed: their lines in the main caption, and their boxes with just their initials and tags" }, [keepCharsInput, "Characters"]),
+        h("label", { title: "Boxes you drew here stay as they are when a new picture is loaded, when Boxes from picture runs and when LoRA Forge sends a layout, so a title stays put" }, [keepMineInput, "My boxes"]),
+    ]);
     const loadImageBtn = h("button", { type: "button", class: "ml-load-image", title: "Trace boxes over an image; takes its resolution" }, ["Load Image"]);
     const clearImageBtn = h("button", { type: "button", class: "ml-clear-image", disabled: "" }, ["Clear Image"]);
     const fromT2IBtn = h("button", { type: "button", class: "ml-from-t2i", title: "Use txt2img's finished image (the selected one, else the latest) as the reference image" }, ["From txt2img"]);
@@ -801,7 +807,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-subhead" }, ["Reference image"]),
         h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
         h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
-        h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
+        h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas. A new image clears the old boxes and captions."]),
+        keepRow,
         h("div", { class: "ml-subhead" }, ["Boxes from the picture"]),
         h("div", { class: "ml-row" }, [boxesBtn, recheckBtn, boxesStop]),
         boxesMsg,
@@ -810,7 +817,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-row ml-boxes-opts" }, [h("label", { title: "When it has found the people, it stops and shows them numbered on the picture, so you can say who each one is from a character list. Off: everyone is described from the picture" }, [boxesWho, "Ask who the people are"])]),
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
-        keepMineRow,
         h("div", { class: "ml-subhead" }, ["Prompts"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn, fromPictureBtn]),
         h("div", { class: "ml-subhead" }, ["Session"]),
@@ -1284,7 +1290,19 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         imageInput.click();
     });
 
-    // takes the image's resolution and scales the boxes with it; `button` turns red if it cannot be read
+    // a new picture starts a new layout at its own size, keeping only what is ticked under Keep. One undo step
+    function startOver(width, height) {
+        const had = !mlBlankLayout(state);
+        const keep = { lora: keepLoraInput.checked, characters: keepCharsInput.checked, mine: keepMineInput.checked };
+        const { caption, extra, items } = mlKeepForNewPicture(state, keep, charState.characters, knownTriggers()); // characters.js
+        const kept = items.map((it) => ({ ...it, bbox: mlScaleBox(it.bbox, state.width, state.height, width, height) }));
+        selectedId = null;
+        currentScene = ""; // Save JSON must not offer the old picture's file
+        loadDraft({ width, height, summary: { caption, meta: [], canvas: "single" }, extra, items: kept.length ? kept : [newItem()] });
+        if (!boxesBusy) boxesMessage(had ? "New picture: the old boxes and captions are cleared. Undo brings them back." : "");
+    }
+
+    // takes the image's resolution and clears the old picture's layout; `button` turns red if it cannot be read
     function loadBackground(file, button) {
         [loadImageBtn, fromT2IBtn, fromI2IBtn].forEach((b) => b.classList.remove("ml-invalid"));
         setBackground(null); // a new pick always replaces the last one, even if it fails to load
@@ -1292,9 +1310,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const img = new Image();
         img.onload = () => {
             // the prompt format needs multiples of 16; the image stretches by at most 8 px a side
-            setPinned(true);
             setBackground(file, url);
-            resizeLayout(round16(img.naturalWidth), round16(img.naturalHeight));
+            startOver(round16(img.naturalWidth), round16(img.naturalHeight));
             offerLayout(file);
         };
         img.onerror = () => {
@@ -2587,8 +2604,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // a layout's main caption and Extra, with the LoRA loaded here and its trigger words kept
     function withLoadedLora(draft) {
         const old = state.summary;
+        const tags = mlLoraTags(old.caption).filter((t) => !draft.summary.caption.includes(t)).join(" "); // a tag can sit in the main caption too
+        const caption = [draft.summary.caption.trim(), tags].filter(Boolean).join("\n");
         return {
-            caption: mlPrependTriggerLine(draft.summary.caption, mlLoadedTriggers(old.extra, old.caption, knownTriggers())), // fields.js
+            caption: mlPrependTriggerLine(caption, mlLoadedTriggers(`${old.extra} ${tags}`, old.caption, knownTriggers())), // fields.js
             extra: [old.extra.trim(), draft.extra || ""].filter(Boolean).join("\n"),
         };
     }
@@ -2607,7 +2626,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             const old = state.summary;
             let { caption, extra } = pending.keep_lora ? withLoadedLora(draft) : { caption: draft.summary.caption, extra: draft.extra || "" };
             if (pending.keep_characters) caption = mlKeepCharacterLines(caption, old.caption); // characters.js
-            const abbrs = [...charState.characters.map((c) => c.abbr), ...mlCharacterLines(old.caption).map((l) => l.slice(1, l.indexOf(")")))];
+            const abbrs = mlLoadedAbbrs(old.caption, charState.characters);
             const keep = (it) => (keepMineInput.checked && !it.sent) || (pending.keep_characters && mlIsCharacterBox(it, abbrs));
             const items = mlMergeSent(state.items, state.width, state.height, draft.items, draft.width, draft.height, keep); // editing.js
             loadDraft({ ...draft, summary: { ...draft.summary, caption }, extra, items });
@@ -2652,8 +2671,12 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const draft = mlDecompilePrompt(JSON.stringify(layout), NaN, NaN);
         const { width, height } = state;
         const made = mlTagNamed(draft.items, picked, ML_MAX_TAGS).map((it) => ({ ...it, bbox: mlScaleBox(it.bbox, draft.width, draft.height, width, height) }));
-        const items = mlMergeSent(state.items, width, height, made, width, height, (it) => keepMineInput.checked && !it.sent);
-        const { caption, extra } = withLoadedLora(draft);
+        const stay = keepCharsInput.checked ? mlKeptAbbrs(state.items, state.summary.caption, charState.characters, made) : [];
+        const keep = (it) => !it.sent && (keepMineInput.checked || stay.some((a) => mlCaptionHas(it.caption, a)));
+        const items = mlMergeSent(state.items, width, height, made, width, height, keep);
+        let { caption, extra } = withLoadedLora(draft);
+        const lines = mlCharacterLines(state.summary.caption).filter((l) => stay.some((a) => mlCaptionHas(l, a)));
+        caption = mlKeepCharacterLines(caption, lines.join("\n"));
         selectedId = null;
         loadDraft({ ...draft, width, height, summary: { ...draft.summary, caption }, extra, items });
     }
@@ -2813,6 +2836,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     boxesWho.checked = storeGet("ml-boxes-who") !== "0";
     boxesWho.addEventListener("change", () => storeSet("ml-boxes-who", boxesWho.checked ? "1" : "0"));
+    for (const [input, key] of [[keepLoraInput, "ml-keep-lora"], [keepCharsInput, "ml-keep-characters"]]) {
+        input.checked = storeGet(key) !== "0"; // on until switched off
+        input.addEventListener("change", () => storeSet(key, input.checked ? "1" : "0"));
+    }
     keepMineInput.checked = storeGet("ml-keep-mine") === "1";
     keepMineInput.addEventListener("change", () => storeSet("ml-keep-mine", keepMineInput.checked ? "1" : "0"));
     setInterval(checkInbox, 3000);

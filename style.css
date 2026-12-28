@@ -1100,11 +1100,6 @@ button.ml-remove:hover {
     margin-left: 4px;
 }
 
-.ml-keep-mine {
-    align-items: center;
-    gap: 6px;
-}
-
 /* boxes from the picture */
 .ml-boxes-opts label {
     display: inline-flex;

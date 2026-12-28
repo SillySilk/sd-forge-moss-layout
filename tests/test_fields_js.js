@@ -48,4 +48,5 @@ eq(mlMergeList(["a", "b"], ["c"], 2), ["a", "b"], "respects the cap");
     assert.strictEqual(mlLoadedTriggers("", "neon", known), "");
 }
 
+assert.strictEqual(mlLoadedTriggers("<lora:a:1>", "Old Ink Style Showing a park", { a: "ink style showing, park bench, ," }), "ink style showing", "a trigger that runs into the sentence counts, whole words only");
 console.log("fields.js: all assertions passed");

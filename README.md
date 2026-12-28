@@ -41,7 +41,7 @@ model picked in its Setup. Its box captioning does the work, in the background; 
 - **Leave out** style, color, lighting, background, text or physical features, for when a LoRA should decide them.
 - **Picture is** Auto, Single, Panels or Collage. **Think first** is slower and more careful.
 - **Recheck text** reads the writing in the picture again and fixes only the text boxes.
-- Your LoRA and its trigger words stay, and so does the size you set. Tick **Keep my boxes** (under Scenes) to keep the boxes you drew.
+- Your LoRA and its trigger words stay, and so does the size you set. **Keep** (above) decides about characters and the boxes you drew.
 - Forge unloads its picture model first to make room, so the next image starts slower. If you press Generate meanwhile, it waits its turn.
 - **Ask who the people are** (on by default): once it has found the people, it shows them numbered on the picture. Pick a character
   list and say who each one is. Named people go by their initials in their boxes and bring their saved description and tags; anyone
@@ -61,6 +61,9 @@ model picked in its Setup. Its box captioning does the work, in the background; 
 - **Hide a box** without deleting it (**Hide** in the list, or the crossed-out eye on the box). It stays in the layout and in Save JSON but is left out of the prompt, so you can try a scene with and without something.
 - **A warning when words fight the box:** "on the left" in the caption of a box on the right gets a ⚠, because MOSS may follow the words. It only warns; you can still send.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
+- **A new picture starts clean:** the old picture's boxes and captions go, in one undo step. **Keep** (in **Image & Files**) says what stays:
+  **LoRA** (tags, trigger words, Extra) and **Characters** (their lines, and their boxes with only initials and tags) are on by default,
+  **My boxes** (the boxes you drew, whole) is off.
 - **Reference image** under the boxes: load a file, drop or paste (Ctrl+V) one onto the canvas, or take txt2img's finished image or img2img's input image (img2img's result if its input is empty; reading the input needs a Forge build that supports it, see Notes).
 - **Send to MOSS Layout** button under finished pictures in txt2img and img2img, beside the other send buttons: the picture becomes the reference image here.
 - **+ LoRA** picker for Extra. A LoRA's trigger words go on the first line of the main caption.
@@ -70,7 +73,7 @@ model picked in its Setup. Its box captioning does the work, in the background; 
   `depth_anything_v2_vitl.safetensors` in `models/ControlNetPreprocessor/depth_anything_v2`.
 - **Open the layout saved in a picture:** **From a picture** (under Prompts) brings back the boxes, Summary and size of a picture you made earlier. Drop such a picture on the canvas as a reference image and it offers the same.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
-- **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **Keep my boxes when LoRA Forge sends or makes boxes** (under Scenes) to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
+- **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **My boxes** under **Keep** to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
 - **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels) and 12 dreamy collage layouts (3 to 6 vignettes with soft, cloud-edged openings in mist and light). Each names its boxes and says where they sit; fill in the `[FILL IN ...]` parts.
 - A **Thing-o-Matic** look: night blue with sunset accents and one red Send button. The side panel keeps Summary open and puts Boxes / Cast in tabs.
