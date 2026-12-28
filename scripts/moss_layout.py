@@ -234,3 +234,70 @@ def picture_api(_demo: gr.Blocks, app: FastAPI):
 
 
 script_callbacks.on_app_started(picture_api)
+
+
+# boxes: the reference image turned into a layout by the LoRA Forge app on this PC
+from lib_moss_layout.lora_forge import BoxesError, BoxesJob  # noqa: E402
+from modules.shared import OptionInfo, opts  # noqa: E402
+
+
+def _boxes_settings():
+    opts.add_option(
+        "moss_layout_lora_forge_dir",
+        OptionInfo("", "LoRA Forge folder", section=("moss_layout", "MOSS Layout"), category_id="sd").info(
+            "for Boxes from picture, which needs the separate LoRA Forge app; for example C:\\Apps\\LoRA Forge"
+        ),
+    )
+
+
+script_callbacks.on_ui_settings(_boxes_settings)
+
+
+def _free_gpu():
+    """Unload the picture model, and make Generate wait in Forge's queue until the boxes are done."""
+    from modules import sd_models
+    from modules.call_queue import queue_lock
+    from modules_forge import main_thread
+
+    if not queue_lock.acquire(blocking=False):
+        raise BoxesError("Forge is busy. Try again when it has finished")
+    try:
+        main_thread.run_and_wait_result(sd_models.unload_model_weights)
+    except BaseException:
+        queue_lock.release()
+        raise
+    return queue_lock.release
+
+
+BOXES = BoxesJob(_free_gpu)
+
+
+class BoxesBody(BaseModel):
+    image: str  # data URL of the reference image
+    omit: list[str] = []
+    canvas: str = "auto"
+    think: bool = False
+    recheck: dict | None = None  # a layout whose text is read again, instead of a new layout
+
+
+def boxes_api(_demo: gr.Blocks, app: FastAPI):
+    base = "/moss_layout/boxes"
+
+    @app.post(base)
+    def start_boxes(body: BoxesBody):
+        try:
+            return {"id": BOXES.start(opts.moss_layout_lora_forge_dir, read_image(body.image), body.omit, body.canvas, body.think, body.recheck)}
+        except (BoxesError, DepthError) as e:  # DepthError: the picture could not be read
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.get(base)
+    def boxes_status():
+        return BOXES.status()
+
+    @app.post(f"{base}/stop")
+    def stop_boxes():
+        BOXES.stop()
+        return {"ok": True}
+
+
+script_callbacks.on_app_started(boxes_api)
