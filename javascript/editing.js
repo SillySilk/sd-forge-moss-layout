@@ -181,7 +181,7 @@ function mlSavedLayout(text) {
     for (const it of v.items) {
         if (!it || !["object", "character", "text"].includes(it.label)) return null;
         if (!Array.isArray(it.bbox) || it.bbox.length !== 4 || !it.bbox.every(Number.isFinite)) return null;
-        items.push({ label: it.label, caption: str(it.caption), text: str(it.text), tags: mlCleanTags(it.tags), bbox: mlFixBox(it.bbox, v.width, v.height, 16), ...(it.sent === true ? { sent: true } : {}) }); // tags: fields.js
+        items.push({ label: it.label, caption: str(it.caption), text: str(it.text), tags: mlCleanTags(it.tags), bbox: mlFixBox(it.bbox, v.width, v.height, 16), ...(it.sent === true ? { sent: true } : {}), ...(it.hidden === true ? { hidden: true } : {}) }); // tags: fields.js
     }
     const s = v.summary && typeof v.summary === "object" ? v.summary : {};
     const canvas = ["single", "multi_panel", "collage"].includes(s.canvas) ? s.canvas : "single";
@@ -211,4 +211,34 @@ function mlMergeSent(items, oldW, oldH, incoming, newW, newH, keep = (it) => !it
     });
     const added = incoming.map((it) => ({ ...it, tags: [...(it.tags || [])], bbox: it.bbox.slice(), sent: true }));
     return [...kept, ...added];
+}
+
+// A box moved and scaled along with the canvas, so it keeps its place in the picture.
+function mlScaleBox(bbox, oldW, oldH, newW, newH) {
+    const sx = newW / oldW;
+    const sy = newH / oldH;
+    return mlFixBox([bbox[0] * sx, bbox[1] * sy, bbox[2] * sx, bbox[3] * sy], newW, newH, 16);
+}
+
+// Words that place a box somewhere it isn't ("on the left" in a box on the right), or null.
+// MOSS tends to follow the words over the box. Places inside a thing ("on the left sleeve",
+// "at the top of the sign", "to the left of the dog") are not places in the picture.
+const ML_PLACE_WORDS = new RegExp(
+    "\\b(?:on|at|in|near|along) the (?:far |very )?((?:top|upper|bottom|lower)(?:[ -](?:left|right))?|left|right)" +
+        "(?: (?:side|corner|edge|half|part|third))?" +
+        "(?=\\s*(?:$|[.,;:!?)]|(?:and|while|with|facing|holding|standing|sitting|looking|walking|running|wearing|leaning|watching)\\b" +
+        "|of (?:the|this) (?:image|picture|frame|scene|canvas|page|photo|composition|shot)\\b))",
+    "gi",
+);
+function mlPlacementClash(caption, bbox, width, height) {
+    const cx = (bbox[0] + bbox[2]) / 2 / width;
+    const cy = (bbox[1] + bbox[3]) / 2 / height;
+    for (const m of String(caption || "").matchAll(ML_PLACE_WORDS)) {
+        const words = m[1].toLowerCase();
+        if (words.includes("left") && cx > 0.6) return { said: m[0], where: "on the right" };
+        if (words.includes("right") && cx < 0.4) return { said: m[0], where: "on the left" };
+        if (/top|upper/.test(words) && cy > 0.6) return { said: m[0], where: "at the bottom" };
+        if (/bottom|lower/.test(words) && cy < 0.4) return { said: m[0], where: "at the top" };
+    }
+    return null;
 }

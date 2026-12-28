@@ -46,4 +46,12 @@ assert.strictEqual((mlCompilePrompt(JSON.stringify(again)) + "\n<lora:x:1>").rep
     assert.deepStrictEqual(Array.from(old.items[0].tags), [], "an old prompt has no tags");
 }
 
+// a hidden box in a saved layout stays hidden when loaded
+{
+    const box = { label: "object", caption: "a cup", bbox: [0, 0, 64, 64] };
+    const d = vm.runInContext("mlDecompilePrompt", ctx)({ width: 512, height: 512, summary: { caption: "a table" }, items: [{ ...box, hidden: true }, box] });
+    assert.strictEqual(d.items[0].hidden, true);
+    assert.strictEqual("hidden" in d.items[1], false);
+}
+
 console.log("decompile.js: all assertions passed");

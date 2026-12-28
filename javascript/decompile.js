@@ -53,6 +53,7 @@ function mlDecompilePrompt(input, width, height) {
 
             // keep MOSS tags (fields.js), as an empty list when absent; a palette is dropped
             const clean = { label: item.label, caption: item.caption, bbox: box.slice(), tags: mlCleanTags(item.tags) };
+            if (item.hidden === true) clean.hidden = true; // switched off in the editor; only saved layouts have it
 
             if (item.label === "text") {
                 require(typeof item.text === "string" && item.text.trim().length > 0, `${location}.text must be nonempty text`);

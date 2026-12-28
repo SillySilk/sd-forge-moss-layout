@@ -42,6 +42,9 @@ scene turned up in the patch. Now MOSS gets **only the boxes under your mask**. 
 - **Image & Files** drawer under the canvas: reference image, size, scenes and prompts. Click its bar to open or close it.
 - **Editing:** undo / redo of boxes, size and Summary (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
+- **The layout follows the size:** change the width, height or shape and the boxes move and scale with the picture.
+- **Hide a box** without deleting it (**Hide** in the list, or the crossed-out eye on the box). It stays in the layout and in Save JSON but is left out of the prompt, so you can try a scene with and without something.
+- **A warning when words fight the box:** "on the left" in the caption of a box on the right gets a ⚠, because MOSS may follow the words. It only warns; you can still send.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
 - **Reference image** under the boxes: load a file, drop or paste (Ctrl+V) one onto the canvas, or take txt2img's finished image or img2img's input image (img2img's result if its input is empty; reading the input needs a Forge build that supports it, see Notes).
 - **+ LoRA** picker for Extra. A LoRA's trigger words go on the first line of the main caption.
@@ -49,6 +52,7 @@ scene turned up in the patch. Now MOSS gets **only the boxes under your mask**. 
   with the MOSS depth control LoRA added to the prompt. The picture's shapes, poses and placement stay; the look comes from your
   captions. It replaces the pictures in ImageStitch. Needs `moss_image_sft_depth_control_lora.safetensors` in your LoRA folder and
   `depth_anything_v2_vitl.safetensors` in `models/ControlNetPreprocessor/depth_anything_v2`.
+- **Open the layout saved in a picture:** **From a picture** (under Prompts) brings back the boxes, Summary and size of a picture you made earlier. Drop such a picture on the canvas as a reference image and it offers the same.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
 - **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **Keep my boxes when LoRA Forge sends** (under Scenes) to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
@@ -88,6 +92,11 @@ Saved layouts in `JSONscenes/` are ignored the same way; only `JSONscenes/Templa
   side came from comparing with this extension. Ideas only; its code was not copied.
 - **[DenOfEquity/ersatzForge](https://github.com/DenOfEquity/ersatzForge)**: the idea for a
   one-click width/height swap button. Ideas only; no code was copied.
+
+- **[Rexoplanets/layout-studio-moss-image](https://github.com/Rexoplanets/layout-studio-moss-image)**: the ideas for
+  opening a layout from a picture and switching a box off, and the finding that place words in a caption beat the box.
+  Ideas only; no code was copied.
+- Boxes that scale with the size came from comparing with the current JSON Builder and Regional Boxes. Ideas only.
 
 ## License
 

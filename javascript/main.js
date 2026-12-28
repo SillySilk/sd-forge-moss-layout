@@ -45,6 +45,7 @@ onUiLoaded(() => {
 
     function recordHistory(key = null) {
         saveLayout();
+        showClashes();
         if (restoring) return;
         undoHistory.commit(itemsSnapshot(), key);
         updateUndoButtons();
@@ -57,7 +58,7 @@ onUiLoaded(() => {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
             if (mlBlankLayout(state)) return; // the builder opens blank; that must not wipe the last session
-            const items = state.items.map(({ label, caption, text, tags, bbox, sent }) => ({ label, caption, text, tags, bbox, sent }));
+            const items = state.items.map(({ label, caption, text, tags, bbox, sent, hidden }) => ({ label, caption, text, tags, bbox, sent, hidden }));
             storeSet(LAYOUT_KEY, JSON.stringify({ width: state.width, height: state.height, summary: state.summary, items }));
         }, 300);
     }
@@ -164,6 +165,32 @@ onUiLoaded(() => {
 
     state.items.push(newItem());
 
+    // a hidden box stays in the list but is off the canvas and out of the prompt, which counts only the others
+    const shownItems = () => state.items.filter((it) => !it.hidden);
+    const itemNumber = (item) => shownItems().indexOf(item) + 1;
+
+    function setHidden(item, hidden) {
+        if (hidden) item.hidden = true;
+        else delete item.hidden;
+        if (hidden && selectedId === item.id) selectedId = null;
+        renderAll();
+    }
+
+    // boxes whose words say one place while the box is in another (editing.js)
+    function showClashes() {
+        for (const item of state.items) {
+            const clash = mlPlacementClash(item.caption, item.bbox, state.width, state.height);
+            const text = clash ? `Says \u201C${clash.said}\u201D, but the box is ${clash.where}. MOSS may follow the words.` : "";
+            const row = listRefs.get(item.id);
+            if (row) row.clash.textContent = text;
+            const box = canvasRefs.get(item.id);
+            if (box) {
+                box.clash.title = text;
+                box.clash.classList.toggle("ml-hidden", !clash);
+            }
+        }
+    }
+
     // ----- canvas -----
 
     const canvasSection = h("div", { class: "ml-canvas" });
@@ -248,6 +275,10 @@ onUiLoaded(() => {
     const loadPromptBtn = h("button", { type: "button", class: "ml-load-prompt" }, ["Load Prompt"]);
     // edit the prompt that is in txt2img now (e.g. one sent from here earlier)
     const fromT2IPromptBtn = h("button", { type: "button", class: "ml-from-t2i-prompt", title: "Load txt2img's current prompt and size back into the builder" }, ["From txt2img"]);
+    // a picture made from a layout carries it in its saved details
+    const fromPictureBtn = h("button", { type: "button", class: "ml-from-picture", title: "Pick a picture you made earlier and bring back the layout saved in it" }, ["From a picture"]);
+    const pictureInput = h("input", { type: "file", accept: "image/*", class: "ml-file" });
+    pictureInput.style.display = "none";
     const promptMsg = h("div", { class: "ml-char-msg ml-prompt-msg" }); // why a load failed
     const saveJsonBtn = h("button", { type: "button", class: "ml-save-json" }, ["Save JSON"]);
     const loadJsonBtn = h("button", { type: "button", class: "ml-load-json" }, ["Load JSON"]);
@@ -374,9 +405,9 @@ onUiLoaded(() => {
     // the item numbers ("#2") of the boxes whose caption names the character
     function boxesWith(c) {
         const nums = [];
-        state.items.forEach((it, i) => {
-            if (mlCaptionHas(it.caption, c.abbr)) nums.push(i + 1);
-        });
+        for (const it of shownItems()) {
+            if (mlCaptionHas(it.caption, c.abbr)) nums.push(itemNumber(it));
+        }
         return nums;
     }
 
@@ -588,7 +619,7 @@ onUiLoaded(() => {
             charMessage("Click a box on the canvas first, or use + Box.", true);
             return;
         }
-        const n = state.items.indexOf(item) + 1;
+        const n = itemNumber(item);
         const boxNext = mlAddAbbr(item.caption, c.abbr);
         const tagsNext = mlMergeList(item.tags, c.tags || [], ML_MAX_TAGS);
         const listsChanged = tagsNext.length !== item.tags.length;
@@ -763,7 +794,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
         keepMineRow,
         h("div", { class: "ml-subhead" }, ["Prompts"]),
-        h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn]),
+        h("div", { class: "ml-row ml-prompt-btns" }, [loadPromptBtn, fromT2IPromptBtn, fromPictureBtn]),
         h("div", { class: "ml-subhead" }, ["Session"]),
         h("div", { class: "ml-row" }, [restoreBtn]),
         promptMsg,
@@ -796,7 +827,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     }
     drawerHead.addEventListener("click", () => setDrawerOpen(!drawerOpen));
 
-    canvasSection.append(frame, drawer);
+    // shown over the canvas when a reference image turns out to hold another layout
+    const offerBtn = h("button", { type: "button", class: "ml-offer-open" }, ["Open its layout"]);
+    const offerClose = h("button", { type: "button", class: "ml-offer-close", title: "Dismiss", "aria-label": "Dismiss" }, ["\u00D7"]);
+    const offerBar = h("div", { class: "ml-offer ml-hidden", role: "status" }, [h("span", {}, ["This picture holds a layout."]), offerBtn, offerClose]);
+    canvasSection.append(frame, drawer, offerBar);
 
     // LoRA picker, mirroring the txt2img LoRA tab's cards
     const loraSearch = h("input", { type: "text", class: "ml-lora-search", placeholder: "Search..." });
@@ -818,7 +853,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const SCENE_API = "/moss_layout/scenes";
     let currentScene = ""; // path of the last scene loaded or saved, offered as the Save name
 
-    const root = h("div", { class: "ml-root" }, [canvasSection, side, modal, loraModal, imageInput, charImportInput]);
+    const root = h("div", { class: "ml-root" }, [canvasSection, side, modal, loraModal, imageInput, pictureInput, charImportInput]);
 
     tab.textContent = "";
     tab.appendChild(root);
@@ -840,6 +875,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             text: item.text || "",
             tags: mlCleanTags(item.tags),
             bbox: item.bbox.slice(),
+            ...(item.hidden ? { hidden: true } : {}),
             ...(item.sent ? { sent: true } : {}), // came from LoRA Forge: the next send replaces it
         }));
 
@@ -1056,6 +1092,60 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             promptMessage(`Couldn't load txt2img's prompt: ${e.message}`, true);
         }
     });
+
+    // the layout saved in a picture file, or null when it has none
+    async function pictureLayout(file) {
+        const res = await fetch("/moss_layout/picture", { method: "POST", body: file });
+        if (res.status === 404) throw new Error("restart Forge to finish installing this button");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+        const found = data.layout;
+        return found && mlDecompilePrompt(found.prompt, mlSnap16(found.width), mlSnap16(found.height));
+    }
+
+    fromPictureBtn.addEventListener("click", () => {
+        pictureInput.value = "";
+        pictureInput.click();
+    });
+    pictureInput.addEventListener("change", async () => {
+        const file = pictureInput.files?.[0];
+        if (!file) return;
+        try {
+            const draft = await pictureLayout(file);
+            if (!draft) throw new Error("it has no layout saved in it");
+            loadDraft(draft);
+            promptMessage(`Loaded the layout from ${file.name}.`);
+        } catch (e) {
+            flash(fromPictureBtn);
+            promptMessage(`Couldn't load ${file.name}: ${e.message}`, true);
+        }
+    });
+
+    let offered = null;
+    function showOffer(draft) {
+        offered = draft;
+        offerBar.classList.toggle("ml-hidden", !draft);
+    }
+    offerBtn.addEventListener("click", () => {
+        loadDraft(offered);
+        showOffer(null);
+    });
+    offerClose.addEventListener("click", () => showOffer(null));
+
+    // a reference image only goes under the boxes; if it holds a layout other than this one, offer it
+    async function offerLayout(file) {
+        let draft;
+        try {
+            draft = await pictureLayout(file);
+        } catch (e) {
+            console.warn("[MOSS Layout] no layout read from the reference image:", e.message);
+            return;
+        }
+        const words = (summary, items) => JSON.stringify([summary, items.map((it) => [it.label, it.caption, it.text || ""])]);
+        if (!draft || bgFile !== file || words(draft.summary.caption, draft.items) === words(state.summary.caption, shownItems())) return;
+        showOffer(draft);
+    }
+
     dialogClose.addEventListener("click", closeDialog);
     dialogLoad.addEventListener("click", handleDialogLoad);
 
@@ -1128,6 +1218,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     function setBackground(file, url) {
         if (bgEl.src.startsWith("blob:")) URL.revokeObjectURL(bgEl.src);
         bgFile = file;
+        showOffer(null); // it was about the picture before
         if (url) bgEl.src = url;
         else bgEl.removeAttribute("src");
         stage.classList.toggle("ml-has-image", !!file);
@@ -1155,22 +1246,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const img = new Image();
         img.onload = () => {
             // the prompt format needs multiples of 16; the image stretches by at most 8 px a side
-            const width = round16(img.naturalWidth);
-            const height = round16(img.naturalHeight);
-            // boxes keep their place relative to the frame
-            const sx = width / state.width;
-            const sy = height / state.height;
-            for (const item of state.items) {
-                const [x1, y1, x2, y2] = item.bbox;
-                item.bbox = [Math.round(x1 * sx), Math.round(y1 * sy), Math.round(x2 * sx), Math.round(y2 * sy)];
-            }
             setPinned(true);
-            widthInput.value = width;
-            heightInput.value = height;
             setBackground(file, url);
-            applyResolution(width, height);
-            clampItemsToCanvas();
-            renderList();
+            resizeLayout(round16(img.naturalWidth), round16(img.naturalHeight));
+            offerLayout(file);
         };
         img.onerror = () => {
             URL.revokeObjectURL(url);
@@ -1595,7 +1674,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     }
 
     function snapTargetsFor(item) {
-        return mlSnapTargets(state.items.filter((it) => it !== item).map((it) => it.bbox), state.width, state.height);
+        return mlSnapTargets(shownItems().filter((it) => it !== item).map((it) => it.bbox), state.width, state.height);
     }
 
     function startDrag(item, e, onEnd) {
@@ -1717,8 +1796,9 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             renderAll();
         });
         // the item's number, as the prompt counts them (regional LoRA "item N")
-        const num = h("span", { class: "ml-box-tag ml-box-num", title: "Item number in the prompt" }, [`#${state.items.indexOf(item) + 1}`]);
-        const head = h("div", { class: "ml-box-head", title: "Click: send this box behind the others. Drag: move it" }, [num, tag]);
+        const num = h("span", { class: "ml-box-tag ml-box-num", title: "Item number in the prompt" }, [`#${itemNumber(item)}`]);
+        const clash = h("span", { class: "ml-box-tag ml-box-clash ml-hidden" }, ["\u26A0"]); // words that fight the box
+        const head = h("div", { class: "ml-box-head", title: "Click: send this box behind the others. Drag: move it" }, [num, clash, tag]);
         el.appendChild(head);
 
         const caption = makeEditable(item, "caption");
@@ -1760,6 +1840,17 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             duplicateItem(item.id);
         });
         el.appendChild(copy);
+
+        // hide button, left of the duplicate button
+        const hide = h("button", { type: "button", class: "ml-box-hide", title: "Hide this box: it stays in the list but is left out of the prompt" });
+        hide.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3 3.7"/><path d="M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 5-1.3"/></svg>';
+        hide.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+        hide.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            setHidden(item, true);
+        });
+        el.appendChild(hide);
 
         // a handle on every side and corner
         for (const dir of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
@@ -1817,7 +1908,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
 
         if (item.id === selectedId) el.classList.add("ml-selected");
-        canvasRefs.set(item.id, { el, caption, text });
+        canvasRefs.set(item.id, { el, caption, text, clash });
         updateBoxPosition(item);
         return el;
     }
@@ -1876,7 +1967,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         stage.textContent = "";
         stage.appendChild(bgEl);
         canvasRefs.clear();
-        for (const item of state.items) stage.appendChild(createBox(item));
+        for (const item of shownItems()) stage.appendChild(createBox(item));
         stage.append(guideV, guideH);
         applyStacking();
     }
@@ -1884,9 +1975,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // ----- list -----
 
     function createRow(item) {
-        const row = h("div", { class: "ml-item", dataset: { id: String(item.id) } });
+        const row = h("div", { class: item.hidden ? "ml-item ml-item-off" : "ml-item", dataset: { id: String(item.id) } });
         // clicking anywhere on the row brings its box to the top of the canvas
         row.addEventListener("pointerdown", () => {
+            if (item.hidden) return;
             bringToFront(item.id);
             selectBox(item.id);
         }, true);
@@ -1909,7 +2001,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             });
             return h("label", { class: "ml-radio", for: id }, [radio, label]);
         });
-        top.append(h("span", { class: "ml-item-num", title: "Item number in the prompt" }, [`#${state.items.indexOf(item) + 1}`]));
+        top.append(h("span", { class: "ml-item-num", title: item.hidden ? "Hidden: not in the prompt" : "Item number in the prompt" }, [item.hidden ? "off" : `#${itemNumber(item)}`]));
         top.append(...radios);
         if (item.sent) top.append(h("span", { class: "ml-item-sent", title: "Sent from LoRA Forge: the next send replaces this box. Duplicate it to keep a copy." }, ["sent"]));
 
@@ -1941,7 +2033,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             fieldPanels.push(panel);
             fieldEditors[key] = { editor, btn };
         }
-        top.append(...fieldBtns, remove);
+        const hide = h("button", { type: "button", class: "ml-item-field ml-item-hide", title: item.hidden ? "Put this box back in the prompt" : "Leave this box out of the prompt without deleting it" }, [item.hidden ? "Show" : "Hide"]);
+        hide.classList.toggle("ml-has", !!item.hidden);
+        hide.addEventListener("click", () => setHidden(item, !item.hidden));
+        top.append(...fieldBtns, hide, remove);
         row.appendChild(top);
 
         const caption = h("textarea", { class: "ml-item-caption", placeholder: "caption", rows: "1", value: item.caption });
@@ -1954,6 +2049,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         caption.addEventListener("change", () => dropAbsentCharacterLists(item));
         row.appendChild(caption);
+        const clash = h("div", { class: "ml-clash", role: "status" });
+        row.appendChild(clash);
         row.append(...fieldPanels);
         addGrowable(caption);
 
@@ -1996,7 +2093,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         row.appendChild(nums);
 
-        listRefs.set(item.id, { row, captionInput: caption, textInput, numInputs, fieldEditors });
+        listRefs.set(item.id, { row, captionInput: caption, textInput, numInputs, fieldEditors, clash });
         return row;
     }
 
@@ -2018,7 +2115,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         listRefs.clear();
         pruneGrowables();
         for (const item of state.items) listEl.appendChild(createRow(item));
-        boxesCount.textContent = ` ${state.items.length}`;
+        const shown = shownItems().length;
+        boxesCount.textContent = shown === state.items.length ? ` ${shown}` : ` ${shown} of ${state.items.length}`;
     }
 
     function renderAll() {
@@ -2050,7 +2148,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             fitStage();
         }
         idCounter = Math.max(idCounter, ...state.items.map((it) => it.id));
-        if (!state.items.some((it) => it.id === selectedId)) selectedId = null;
+        if (!shownItems().some((it) => it.id === selectedId)) selectedId = null;
         renderAll();
         restoring = false;
         updateUndoButtons();
@@ -2079,7 +2177,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         bringToFront(item.id);
         const lineAdded = c ? addCharacterLine(c) : false;
         renderAll(); // one undo step
-        const n = state.items.length;
+        const n = itemNumber(item);
         if (c) charMessage(`Made box #${n} for (${c.abbr})${lineAdded ? " and added its line to the caption" : ""}.`);
     }
 
@@ -2138,63 +2236,37 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const w = mlSnap16(parseInt(t2i_width.value, 10)); // txt2img allows multiples of 8; the prompt needs 16
         const hgt = mlSnap16(parseInt(t2i_height.value, 10));
         if (w === null || hgt === null || (w === state.width && hgt === state.height)) return;
-        widthInput.value = w;
-        heightInput.value = hgt;
-        applyResolution(w, hgt);
-        clampItemsToCanvas();
+        resizeLayout(w, hgt);
     }
 
-    function applyResolution(w, h) {
+    // a new size: the boxes move and scale with the picture, so the layout stays the same
+    function resizeLayout(w, h) {
+        for (const item of state.items) {
+            item.bbox = mlScaleBox(item.bbox, state.width, state.height, w, h);
+        }
         state.width = w;
         state.height = h;
+        widthInput.value = w;
+        heightInput.value = h;
         fitStage();
         renderCanvas();
-    }
-
-    function clampItemsToCanvas() {
-        for (const item of state.items) {
-            const bw = Math.min(item.bbox[2] - item.bbox[0], state.width);
-            const bh = Math.min(item.bbox[3] - item.bbox[1], state.height);
-            const x1 = clamp(item.bbox[0], 0, state.width - bw);
-            const y1 = clamp(item.bbox[1], 0, state.height - bh);
-            item.bbox = [x1, y1, x1 + bw, y1 + bh];
-            syncListNums(item);
-        }
-        renderCanvas();
+        state.items.forEach(syncListNums);
         recordHistory();
     }
 
-    widthInput.addEventListener("input", () => {
-        setPinned(true);
-        const v = parseInt(widthInput.value, 10);
-        if (v > 0) applyResolution(v, state.height);
-    });
-    widthInput.addEventListener("change", () => snapResolution(widthInput));
-
-    heightInput.addEventListener("input", () => {
-        setPinned(true);
-        const v = parseInt(heightInput.value, 10);
-        if (v > 0) applyResolution(state.width, v);
-    });
-    heightInput.addEventListener("change", () => snapResolution(heightInput));
-
-    // the prompt needs multiples of 16, so a typed 1000 becomes 1008 (it would fail at Send)
-    function snapResolution(input) {
-        const v = mlSnap16(parseInt(input.value, 10));
-        input.value = v === null ? (input === widthInput ? state.width : state.height) : v;
-        applyResolution(parseInt(widthInput.value, 10), parseInt(heightInput.value, 10));
-        clampItemsToCanvas();
+    // a typed size counts once it is finished (Enter, or leaving the field), not digit by digit.
+    // The prompt needs multiples of 16, so 1000 becomes 1008 (it would fail at Send)
+    for (const input of [widthInput, heightInput]) {
+        input.addEventListener("input", () => setPinned(true));
+        input.addEventListener("change", () => {
+            resizeLayout(mlSnap16(parseInt(widthInput.value, 10)) ?? state.width, mlSnap16(parseInt(heightInput.value, 10)) ?? state.height);
+        });
     }
 
     // swap width and height
     swapResBtn.addEventListener("click", () => {
         setPinned(true);
-        const w = state.width;
-        const hgt = state.height;
-        widthInput.value = hgt;
-        heightInput.value = w;
-        applyResolution(hgt, w);
-        clampItemsToCanvas();
+        resizeLayout(state.height, state.width);
     });
 
     setResBtn.addEventListener("click", () => {
@@ -2204,13 +2276,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         const [aw, ah] = arSelect.value.split(":").map(Number);
         const area = mp * MP_PIXELS;
         const w = Math.sqrt((area * aw) / ah);
-        const hgt = area / w;
-        const width = round16(w);
-        const height = round16(hgt);
-        widthInput.value = width;
-        heightInput.value = height;
-        applyResolution(width, height);
-        clampItemsToCanvas();
+        resizeLayout(round16(w), round16(area / w));
     });
 
     sumCaption.addEventListener("input", () => {
@@ -2232,7 +2298,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     // ----- submit -----
 
-    function buildJson() {
+    // `forPrompt` leaves the hidden boxes out; a saved layout keeps them, marked
+    function buildJson(forPrompt = false) {
         const meta = state.summary.meta
             .split(",")
             .map((s) => s.trim())
@@ -2247,10 +2314,11 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             bbox_coord_space: "abs",
             bbox_format: "xyxy",
             summary,
-            items: state.items.map((item) => {
+            items: (forPrompt ? shownItems() : state.items).map((item) => {
                 const out = { label: item.label, caption: item.caption, bbox: item.bbox.map((n) => Math.round(n)) };
                 if (item.label === "text") out.text = item.text;
                 if (item.tags.length) out.tags = item.tags; // MOSS reads these per box
+                if (item.hidden) out.hidden = true;
                 return out;
             }),
         };
@@ -2262,9 +2330,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         const invalid = [];
 
+        if (!shownItems().length) {
+            sendMessage("Every box is hidden. Show at least one (Boxes tab) to send.", true);
+            return false;
+        }
         if (state.summary.caption.trim() === "") invalid.push(sumCaption);
 
-        for (const item of state.items) {
+        for (const item of shownItems()) {
             const list = listRefs.get(item.id);
             const canvas = canvasRefs.get(item.id);
 
@@ -2290,7 +2362,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         let prompt = null;
 
         try {
-            prompt = mlCompilePrompt(JSON.stringify(buildJson()));
+            prompt = mlCompilePrompt(JSON.stringify(buildJson(true)));
         } catch (e) {
             alert(e);
             return false;
@@ -2311,6 +2383,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         updateInput(promptEl);
         updateInput(widthEl);
         updateInput(heightEl);
+        sendMessage("");
         if (which === "t2i") setPinned(false); // sizes match again, resume following txt2img
 
         if (which === "t2i") switch_to_txt2img();

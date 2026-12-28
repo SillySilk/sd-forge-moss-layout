@@ -209,3 +209,28 @@ def depth_api(_demo: gr.Blocks, app: FastAPI):
 
 
 script_callbacks.on_app_started(depth_api)
+
+
+# picture: the layout saved in a picture Forge made
+import io  # noqa: E402
+
+from fastapi import Request  # noqa: E402
+from PIL import Image, UnidentifiedImageError  # noqa: E402
+
+from lib_moss_layout.picture import layout_prompt  # noqa: E402
+
+
+def picture_api(_demo: gr.Blocks, app: FastAPI):
+    from modules.images import read_info_from_image
+
+    @app.post("/moss_layout/picture")  # the body is the picture file itself
+    async def read_picture(request: Request):
+        try:
+            image = Image.open(io.BytesIO(await request.body()))
+        except (UnidentifiedImageError, OSError) as e:
+            raise HTTPException(status_code=400, detail="that file could not be read as a picture") from e
+        info, _ = read_info_from_image(image)
+        return {"layout": layout_prompt(info, image.size)}
+
+
+script_callbacks.on_app_started(picture_api)

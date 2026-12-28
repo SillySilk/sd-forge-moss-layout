@@ -13,6 +13,7 @@
 /* ----- canvas ----- */
 
 .ml-canvas {
+    position: relative;
     flex: 2 1 0;
     min-width: 0;
     display: flex;
@@ -63,6 +64,7 @@
 
 .ml-box {
     position: absolute;
+    container-type: inline-size;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -747,7 +749,8 @@ button.ml-remove:hover {
 
 /* delete button in a box's top-right corner */
 .ml-root .ml-box-trash,
-.ml-root .ml-box-copy {
+.ml-root .ml-box-copy,
+.ml-root .ml-box-hide {
     position: absolute;
     top: 3px;
     right: 3px;
@@ -777,7 +780,19 @@ button.ml-remove:hover {
     right: calc(3px + 25px * var(--ml-text-scale));
 }
 
+.ml-root .ml-box-hide {
+    right: calc(3px + 50px * var(--ml-text-scale));
+}
+
+/* a narrow box keeps its number and type in reach; Hide is in the list too */
+@container (max-width: 200px) {
+    .ml-root .ml-box-hide {
+        display: none;
+    }
+}
+
 .ml-root .ml-box-copy svg,
+.ml-root .ml-box-hide svg,
 .ml-root .ml-box-trash svg {
     flex: 0 0 auto;
     width: calc(14px * var(--ml-text-scale));
@@ -786,11 +801,13 @@ button.ml-remove:hover {
 }
 
 .ml-root .ml-box:hover .ml-box-trash,
-.ml-root .ml-box:hover .ml-box-copy {
+.ml-root .ml-box:hover .ml-box-copy,
+.ml-root .ml-box:hover .ml-box-hide {
     opacity: 1;
 }
 
-.ml-root .ml-box-copy:hover {
+.ml-root .ml-box-copy:hover,
+.ml-root .ml-box-hide:hover {
     background: var(--button-primary-background-fill, #2563eb);
     color: var(--button-primary-text-color, #fff);
 }
@@ -1016,6 +1033,61 @@ button.ml-remove:hover {
     font-weight: 700;
     color: var(--color-accent);
     margin-right: 2px;
+}
+
+/* a hidden box: in the list, not in the prompt */
+.ml-item.ml-item-off > :not(.ml-item-top) {
+    opacity: 0.45;
+}
+
+/* the words place the box somewhere it isn't */
+.ml-clash {
+    font-size: var(--block-info-text-size);
+    color: var(--ml-gold);
+}
+
+.ml-clash:empty,
+.ml-box-clash.ml-hidden {
+    display: none;
+}
+
+.ml-box-clash {
+    flex: 0 0 auto;
+    color: var(--ml-dark);
+    background: var(--ml-gold);
+}
+
+/* over the canvas: the reference image holds a layout */
+.ml-offer {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 8px 12px;
+    color: var(--ml-parch);
+    background: var(--ml-ink);
+    border: 1px solid var(--ml-gold);
+    border-radius: 8px;
+    transform: translateX(-50%);
+}
+
+.ml-root .ml-offer button {
+    white-space: nowrap;
+}
+
+.ml-root .ml-offer .ml-offer-open {
+    padding: 5px 12px;
+    color: var(--ml-dark);
+    background: var(--ml-gold);
+    border-radius: 6px;
+}
+
+.ml-offer.ml-hidden {
+    display: none;
 }
 
 /* a box sent from LoRA Forge: the next send replaces it */

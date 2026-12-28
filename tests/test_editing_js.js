@@ -8,7 +8,7 @@ const ctx = vm.createContext({});
 // a top-level class is a global binding in the browser but not a context property here, so expose it
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "fields.js"), "utf8"), ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "editing.js"), "utf8") + "\nglobalThis.MlHistory = MlHistory;", ctx);
-const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout, mlMergeSent } = ctx;
+const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout, mlMergeSent, mlScaleBox, mlPlacementClash } = ctx;
 const eq = (a, b, msg) => assert.deepStrictEqual(Array.from(a), b, msg);
 
 // ----- history -----
@@ -194,6 +194,38 @@ assert.strictEqual(mlSnap16(NaN), null, "not a number");
     assert.strictEqual(some.length, 1, "the caller can choose which boxes stay");
     assert.strictEqual(some[0].sent, true, "a kept sent box is still marked as sent");
     assert.strictEqual(mlMergeSent([mine, oldSent], 512, 512, incoming, 512, 512, () => false).length, 1, "keeping nothing leaves only the new boxes");
+}
+
+// ----- resizing the canvas -----
+eq(mlScaleBox([100, 200, 300, 400], 1000, 1000, 2000, 500), [200, 100, 600, 200]);
+eq(mlScaleBox([0, 0, 1024, 1024], 1024, 1024, 832, 1216), [0, 0, 832, 1216], "a full-canvas box stays full");
+eq(mlScaleBox([1000, 0, 1024, 24], 1024, 1024, 512, 512), [496, 0, 512, 16], "never smaller than 16, nor outside");
+
+// ----- words that fight the box -----
+{
+    const LEFT = [0, 0, 300, 1000];
+    const RIGHT = [700, 0, 1000, 1000];
+    const TOP = [0, 0, 1000, 300];
+    const BOTTOM = [0, 700, 1000, 1000];
+    const clash = (text, box) => mlPlacementClash(text, box, 1000, 1000)?.where ?? null;
+    assert.strictEqual(clash("a boy holding a stick on the left facing the dog", RIGHT), "on the right");
+    assert.strictEqual(clash("a boy on the left", LEFT), null, "words and box agree");
+    assert.strictEqual(clash("a boy on the left", [300, 0, 700, 1000]), null, "a middle box is no clash");
+    assert.strictEqual(clash("A lamp on the right side of the picture.", LEFT), "on the left");
+    assert.strictEqual(clash("large title at the top", BOTTOM), "at the bottom");
+    assert.strictEqual(clash("small print in the lower right corner", TOP), "at the top");
+    assert.strictEqual(clash("a moon in the upper-left corner, glowing", RIGHT), "on the right");
+    for (const text of ["a patch on the left sleeve", "to the left of the dog", "looking to the left", "a ring on the left hand", "a rose at the top of the sign", "", undefined])
+        assert.strictEqual(clash(text, RIGHT), null, String(text));
+    assert.strictEqual(clash("a rose at the top of the sign", BOTTOM), null);
+}
+
+// ----- hidden boxes survive the autosave -----
+{
+    const box = { label: "object", caption: "a cup", bbox: [0, 0, 64, 64] };
+    const saved = mlSavedLayout(JSON.stringify({ width: 512, height: 512, items: [{ ...box, hidden: true }, box] }));
+    assert.strictEqual(saved.items[0].hidden, true);
+    assert.strictEqual("hidden" in saved.items[1], false);
 }
 
 console.log("editing.js: all assertions passed");
