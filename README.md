@@ -15,6 +15,23 @@ It grew out of Forge Neo's built-in **JSON Builder** and runs in its own **MOSS 
 
 Updates: **Extensions → Installed → Check for updates**.
 
+## Inpaint only what you paint over
+
+Inpainting puts MOSS's full detail into a small area, but the whole layout prompt used to go with it, so other parts of the
+scene turned up in the patch. Now MOSS gets **only the boxes under your mask**. You don't touch the prompt: paint and press Generate.
+
+![A garden: repainting the rose bed with the whole prompt, and with only the rose box](docs/images/inpaint-boxes.jpg)
+
+*Same mask and seed. The brush slipped a little over the tulips; they are left out.*
+
+- A box counts when it holds at least 20% of what you painted, or when you painted at least half of it. Paint across two boxes and both are used, each in its place.
+- With **Only masked**, the boxes are moved and scaled to fit the zoomed-in area.
+- The Summary text is left out (it describes the whole scene); **Meta** stays. LoRAs in the Summary, Extra and the painted boxes stay, with their saved trigger words.
+- The picture keeps the full prompt, plus a note such as `MOSS inpaint boxes: 1`. If the mask touches no box, the full prompt is used and a message says so.
+- On by default. Switch: **Settings → MOSS Layout**, or add `moss_inpaint_boxes` to Quicksettings to have it in the top row.
+- The picture must still have the layout's size and framing. After an upscale or a crop the boxes no longer line up.
+- A box that covers the whole scene always counts, so keep its description general.
+
 ## What it adds over the built-in JSON Builder
 
 - **Tags** for each box (a MOSS field, see below).
@@ -60,8 +77,7 @@ Saved layouts in `JSONscenes/` are ignored the same way; only `JSONscenes/Templa
 - Two extras need additions that stock Forge Neo does not have, and switch themselves off there:
   reading img2img's input image in **From img2img** and putting the reference image into img2img on **Send to img2img** (both need
   `window.forgeCanvasInstances`), and the LoRA folder selector.
-- The panel's fonts (Pirata One, Special Elite, Crimson Pro) load from Google Fonts; offline it falls back to system fonts.
-- Tests: `node tests/<file>.js` for each JS test, and `python tests/test_characters.py`.
+- Tests: `node tests/<file>.js` for each JS test, and `python tests/<file>.py` for each Python test (use Forge's own Python).
 
 ## Credits
 
