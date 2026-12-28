@@ -1,17 +1,14 @@
-"""Inpainting with a layout prompt: MOSS gets only the boxes under the mask, moved to fit the inpainted area.
+"""Inpainting with a layout prompt: of the boxes, MOSS gets only those under the mask, moved to fit the inpainted area.
 
 The prompt boxes and the saved image keep the full prompt; the image also notes which boxes were used.
 On / off: Settings -> MOSS Layout, or pin `moss_inpaint_boxes` to Quicksettings."""
 
-import json
 import logging
-import os
-import re
 
 import numpy as np
 from PIL import ImageOps
 
-from lib_moss_layout.inpaint import global_tags, reduce_prompt, visible_region
+from lib_moss_layout.inpaint import reduce_prompt, visible_region
 from modules import scripts
 from modules.processing import create_binary_mask
 from modules.script_callbacks import on_ui_settings
@@ -30,7 +27,7 @@ def _settings():
             "[MOSS] Inpaint: only boxes under mask",
             section=("moss_layout", "MOSS Layout"),
             category_id="sd",
-        ).info("a layout prompt is cut down to the boxes you paint over; LoRAs outside the boxes stay"),
+        ).info("a layout prompt is cut down to the boxes you paint over; everything outside the boxes stays"),
     )
 
 
@@ -39,24 +36,6 @@ on_ui_settings(_settings)
 
 def _is_moss(p) -> bool:
     return type(p.sd_model).__name__ == "MOSSImage"
-
-
-def _trigger_words(prompt: str) -> list[str]:
-    """The trigger words saved with the LoRAs that sit outside the boxes."""
-    import networks  # Forge's LoRA extension
-
-    out = []
-    for tag in global_tags(prompt):
-        m = re.match(r"<lora:([^:>]+)", tag)
-        name = m.group(1).strip() if m else ""
-        lora = networks.available_networks.get(name) or networks.available_network_aliases.get(name)
-        if lora is None:
-            continue
-        sidecar = os.path.splitext(lora.filename)[0] + ".json"
-        if os.path.isfile(sidecar):
-            with open(sidecar, encoding="utf-8") as f:
-                out.append(str(json.load(f).get("activation text") or ""))
-    return out
 
 
 class MossInpaintBoxes(scripts.Script):
@@ -86,7 +65,7 @@ class MossInpaintBoxes(scripts.Script):
 
         notes, comments = [], []
         for i, prompt in enumerate(p.prompts):  # a copy of this batch's part of all_prompts, which stays whole
-            r = reduce_prompt(prompt, mask, region, (p.width, p.height), _trigger_words(prompt))
+            r = reduce_prompt(prompt, mask, region, (p.width, p.height))
             if r.status == "reduced":
                 p.prompts[i] = r.prompt
                 notes.append("+".join(str(n + 1) for n in r.used))

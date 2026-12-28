@@ -36,8 +36,8 @@ def paint(x1, y1, x2, y2):
     return m
 
 
-def run(prompt, mask, region=FULL, out=(W, H), triggers=()):
-    return reduce_prompt(prompt, mask, region, out, triggers)
+def run(prompt, mask, region=FULL, out=(W, H)):
+    return reduce_prompt(prompt, mask, region, out)
 
 
 class ReduceTests(unittest.TestCase):
@@ -48,8 +48,7 @@ class ReduceTests(unittest.TestCase):
         r = run(layout([ROSES, TULIPS]), paint(100, 600, 400, 900))
         self.assertEqual((r.status, r.used), ("reduced", [0]))
         self.assertNotIn("tulips", r.prompt)
-        self.assertNotIn("walled garden", r.prompt)
-        self.assertEqual(json.loads(r.prompt)["summary"], {"caption": "red roses", "meta": ["photograph"], "canvas": "single"})
+        self.assertEqual(json.loads(r.prompt)["summary"], {"caption": "a walled garden full of flowers", "meta": ["photograph"], "canvas": "single"})
 
     def test_graze_is_ignored(self):
         self.assertEqual(run(layout([ROSES, TULIPS]), paint(100, 600, 550, 900)).used, [0])
@@ -91,30 +90,21 @@ class ReduceTests(unittest.TestCase):
         r = run(layout([ROSES]), paint(100, 600, 400, 900))
         self.assertEqual(json.loads(r.prompt)["items"][0]["bbox"], ROSES["bbox"])
 
-    def test_loras(self):
+    def test_everything_outside_the_boxes_stays_word_for_word(self):
+        summary = {"caption": "Ink Wash Drawing Of a garden, soft light\n<lora:sum:0.5>", "meta": ["ink", "paper"], "canvas": "multi_panel"}
+        extra = "\nmisty morning, (glow:1.2) <lora:ink:0.8:1>"
+        for region in (FULL, (0, 500, 500, 1000)):  # whole picture and a crop
+            r = run("a header " + layout([ROSES, TULIPS], extra, summary), paint(100, 600, 400, 900), region)
+            self.assertTrue(r.prompt.startswith("a header {"))
+            self.assertTrue(r.prompt.endswith("}" + extra))
+            self.assertEqual(json.loads(r.prompt[len("a header ") : -len(extra)])["summary"], summary)
+            self.assertNotIn("tulips", r.prompt)
+
+    def test_a_dropped_box_takes_its_lora_along(self):
         items = [item("red roses <lora:rose:1>", 0, 500, 500, 1000), item("tulips <lora:tulip:1>", 500, 500, 1000, 1000)]
-        summary = {"caption": "inkstyle, soft wash\na garden <lora:sum:0.5>"}
-        r = run(layout(items, "\nmisty morning <lora:ink:0.8:1>", summary), paint(100, 600, 400, 900), triggers=["inkstyle, soft wash, unused"])
-        for tag in ("<lora:rose:1>", "<lora:sum:0.5>", "<lora:ink:0.8:1>"):
-            self.assertEqual(r.prompt.count(tag), 1, tag)
+        r = run(layout(items), paint(100, 600, 400, 900))
+        self.assertIn("<lora:rose:1>", r.prompt)
         self.assertNotIn("tulip", r.prompt)
-        self.assertNotIn("misty", r.prompt)
-        head = json.loads(r.prompt.split("\n")[0])["summary"]["caption"]
-        self.assertEqual(head, "inkstyle, soft wash\nred roses")
-
-    def test_trigger_that_opens_a_sentence(self):
-        summary = {"caption": "Ink Wash Drawing Of a garden with tulips <lora:ink:1>"}
-        r = run(layout([ROSES, TULIPS], "", summary), paint(100, 600, 400, 900), triggers=["Ink Wash Drawing Of "])
-        self.assertEqual(json.loads(r.prompt.split("\n")[0])["summary"]["caption"], "Ink Wash Drawing Of red roses")
-        self.assertIn("<lora:ink:1>", r.prompt)
-
-    def test_trigger_next_to_the_tag_in_extra(self):
-        r = run(layout([ROSES], "\ninkstyle, misty <lora:ink:1>"), paint(100, 600, 400, 900), triggers=["inkstyle"])
-        self.assertTrue(r.prompt.endswith("\ninkstyle <lora:ink:1>"))
-
-    def test_trigger_inside_another_word_is_not_kept(self):
-        r = run(layout([ROSES], "\n<lora:ink:1>", {"caption": "a drinking fountain"}), paint(100, 600, 400, 900), triggers=["ink"])
-        self.assertEqual(json.loads(r.prompt.split("\n")[0])["summary"]["caption"], "red roses")
 
     def test_parentheses_and_other_text_survive(self):
         r = run(layout([item('rosé "Eden" (climbing)', 0, 500, 500, 1000, text="Ünï", tags=["red"])]), paint(100, 600, 400, 900))
@@ -125,12 +115,6 @@ class ReduceTests(unittest.TestCase):
     def test_emphasis_is_not_escaped(self):
         p = layout([ROSES]).replace("red roses", "(red roses:1.2)")
         self.assertIn('"(red roses:1.2)"', run(p, paint(100, 600, 400, 900)).prompt)
-
-    def test_panels_become_single_in_a_crop(self):
-        p = layout([ROSES], summary={"caption": "x", "canvas": "multi_panel"})
-        m = paint(100, 600, 400, 900)
-        self.assertEqual(json.loads(run(p, m, (0, 500, 500, 1000)).prompt)["summary"]["canvas"], "single")
-        self.assertEqual(json.loads(run(p, m).prompt)["summary"]["canvas"], "multi_panel")
 
 
 class RegionTests(unittest.TestCase):

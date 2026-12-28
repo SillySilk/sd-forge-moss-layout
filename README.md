@@ -18,15 +18,12 @@ Updates: **Extensions → Installed → Check for updates**.
 ## Inpaint only what you paint over
 
 Inpainting puts MOSS's full detail into a small area, but the whole layout prompt used to go with it, so other parts of the
-scene turned up in the patch. Now MOSS gets **only the boxes under your mask**. You don't touch the prompt: paint and press Generate.
-
-![A garden: repainting the rose bed with the whole prompt, and with only the rose box](docs/images/inpaint-boxes.jpg)
-
-*Same mask and seed. The brush slipped a little over the tulips; they are left out.*
+scene turned up in the patch. Now **the boxes you didn't paint are left out**. You don't touch the prompt: paint and press Generate.
 
 - A box counts when it holds at least 20% of what you painted, or when you painted at least half of it. Paint across two boxes and both are used, each in its place.
 - With **Only masked**, the boxes are moved and scaled to fit the zoomed-in area.
-- The Summary text is left out (it describes the whole scene); **Meta** stays. LoRAs in the Summary, Extra and the painted boxes stay, with their saved trigger words.
+- Everything outside the boxes stays word for word: the Summary caption, **Meta**, Extra and their LoRAs. A box that is left out takes its own LoRA with it.
+- The Summary caption is always sent, so things it names can still turn up in the patch. Describe them in their boxes instead to keep them out.
 - The picture keeps the full prompt, plus a note such as `MOSS inpaint boxes: 1`. If the mask touches no box, the full prompt is used and a message says so.
 - On by default. Switch: **Settings → MOSS Layout**, or add `moss_inpaint_boxes` to Quicksettings to have it in the top row.
 - The picture must still have the layout's size and framing. After an upscale or a crop the boxes no longer line up.

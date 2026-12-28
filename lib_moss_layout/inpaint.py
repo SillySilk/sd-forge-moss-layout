@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 MASK_SHARE = 0.2  # a box counts when it holds this much of the painted area,
 BOX_SHARE = 0.5  # or when this much of the box is painted
 
-_NET_RE = re.compile(r"<\w+:[^>]+>")
 _ESCAPED_PAREN_RE = re.compile(r"(?<!\\)((?:\\\\)*)\\([()])")
 _OPEN, _CLOSE = "\ue000", "\ue001"  # stand in for \( and \), which JSON does not allow
 
@@ -94,37 +93,10 @@ def _to_canvas(box, region, out_size):
     return [y1 - h // 2, x1 - w // 2, y2 - h // 2, x2 - w // 2]
 
 
-def _kept_triggers(caption: str, triggers) -> str:
-    """The LoRA trigger words the main caption holds, in the caption's order, ready to go before the box captions.
-
-    A trigger may stand alone ("ink wash, a park") or open a sentence ("Ink Wash Drawing Of a park")."""
-    text = _NET_RE.sub("", caption)
-    spans = []
-    for word in {w.strip() for t in triggers for w in t.split(",")} - {""}:
-        pattern = r"\s+".join(map(re.escape, word.split()))
-        m = re.search(rf"(?<!\w){pattern}(?!\w)", text, re.IGNORECASE)
-        if m:
-            spans.append(m.span())
-    spans = [s for s in sorted(spans) if not any(o != s and o[0] <= s[0] and s[1] <= o[1] for o in spans)]
-    if not spans:
-        return ""
-    # a phrase that ran on into the sentence runs on into the box caption too
-    runs_on = re.match(r"[ \t]+\w", text[spans[-1][1] :])
-    return ", ".join(text[x:y] for x, y in spans) + (" " if runs_on else "\n")
-
-
-def global_tags(prompt: str) -> list[str]:
-    """The <lora:...> style tags outside the boxes."""
-    parsed = _parse(prompt)
-    if parsed is None:
-        return []
-    root, before, after = parsed
-    return _NET_RE.findall(before + root["summary"]["caption"] + after)
-
-
-def reduce_prompt(prompt: str, mask, region, out_size, triggers=()) -> Result:
+def reduce_prompt(prompt: str, mask, region, out_size) -> Result:
     """`mask` is a bool array (rows, columns) in picture pixels, `region` the part of the picture shown on
-    the generated canvas, `out_size` that canvas's (width, height), `triggers` the global LoRAs' trigger words."""
+    the generated canvas, `out_size` that canvas's (width, height). Only the unpainted boxes go; the rest of the
+    prompt (Summary, tags, LoRAs and other text outside the boxes) stays word for word."""
     parsed = _parse(prompt)
     if parsed is None:
         return Result(prompt, "not_layout")
@@ -143,17 +115,5 @@ def reduce_prompt(prompt: str, mask, region, out_size, triggers=()) -> Result:
     if not items:
         return Result(prompt, "no_box")
 
-    summary = dict(root["summary"])
-    captions = "\n".join(_NET_RE.sub("", it["caption"]).strip() for it in items)
-    words = _kept_triggers(summary["caption"], triggers)
-    summary["caption"] = words + captions
-    if "canvas" in summary and tuple(region) != (0, 0, w, h):
-        summary["canvas"] = "single"  # a crop shows one part, not the page
-
-    text = json.dumps({**root, "summary": summary, "items": items}, ensure_ascii=False, separators=(",", ":"))
-    # LoRAs are nearly always outside the boxes: those tags always stay, with any trigger words typed next to them
-    tags = _NET_RE.findall(before + root["summary"]["caption"] + after)
-    outside = " ".join([_kept_triggers(after, triggers).strip(), *tags]).strip()
-    if outside:
-        text += "\n" + outside
+    text = before + json.dumps({**root, "items": items}, ensure_ascii=False, separators=(",", ":")) + after
     return Result(text.replace(_OPEN, "\\(").replace(_CLOSE, "\\)"), "reduced", used)
