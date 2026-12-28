@@ -29,6 +29,22 @@ scene turned up in the patch. Now **the boxes you didn't paint are left out**. Y
 - The picture must still have the layout's size and framing. After an upscale or a crop the boxes no longer line up.
 - A box that covers the whole scene always counts, so keep its description general.
 
+## Boxes from a picture (needs LoRA Forge)
+
+Put a picture under the boxes and press **Boxes from picture** (in **Image & Files**). The people, objects and text in it are
+found, boxed and described, and the main caption is written, ready to edit. Undo brings the old layout back.
+
+**This needs a second program:** [LoRA Forge](https://github.com/SillySilk/LoraForge), installed on the same PC, with a describe
+model picked in its Setup. Its box captioning does the work, in the background; you don't have to open it. Then set its folder in
+**Settings → MOSS Layout → LoRA Forge folder**. Everything else in MOSS Layout works without it.
+
+- **Leave out** style, color, lighting, background, text or physical features, for when a LoRA should decide them.
+- **Picture is** Auto, Single, Panels or Collage. **Think first** is slower and more careful.
+- **Recheck text** reads the writing in the picture again and fixes only the text boxes.
+- Your LoRA and its trigger words stay, and so does the size you set. Tick **Keep my boxes** (under Scenes) to keep the boxes you drew.
+- Forge unloads its picture model first to make room, so the next image starts slower. If you press Generate meanwhile, it waits its turn.
+- People are described, not named.
+
 ## What it adds over the built-in JSON Builder
 
 - **Tags** for each box (a MOSS field, see below).
@@ -36,7 +52,7 @@ scene turned up in the patch. Now **the boxes you didn't paint are left out**. Y
 - **Characters:** save a character once (abbreviation, full name, description, optional tags) in a
   `.jbcast` file. The **Cast** tab shows them as cards: **+ Box**, **Into box** (the selected one), **Caption**, **Edit**;
   **All cast → main caption** adds everyone's line at once.
-- **Image & Files** drawer under the canvas: reference image, size, scenes and prompts. Click its bar to open or close it.
+- **Image & Files** opens as a column left of the canvas and is gone when closed: reference image, boxes from a picture, scenes, prompts and size. Its button is under the canvas.
 - **Editing:** undo / redo of boxes, size and Summary (Ctrl+Z, Ctrl+Y), Delete / arrows / Ctrl+D on the selected box, resize from any side
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
 - **The layout follows the size:** change the width, height or shape and the boxes move and scale with the picture.
@@ -44,6 +60,7 @@ scene turned up in the patch. Now **the boxes you didn't paint are left out**. Y
 - **A warning when words fight the box:** "on the left" in the caption of a box on the right gets a ⚠, because MOSS may follow the words. It only warns; you can still send.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
 - **Reference image** under the boxes: load a file, drop or paste (Ctrl+V) one onto the canvas, or take txt2img's finished image or img2img's input image (img2img's result if its input is empty; reading the input needs a Forge build that supports it, see Notes).
+- **Send to MOSS Layout** button under finished pictures in txt2img and img2img, beside the other send buttons: the picture becomes the reference image here.
 - **+ LoRA** picker for Extra. A LoRA's trigger words go on the first line of the main caption.
 - **Send to txt2img + depth** turns the reference image into a depth map and puts it in txt2img as the ImageStitch reference,
   with the MOSS depth control LoRA added to the prompt. The picture's shapes, poses and placement stay; the look comes from your
@@ -51,7 +68,7 @@ scene turned up in the patch. Now **the boxes you didn't paint are left out**. Y
   `depth_anything_v2_vitl.safetensors` in `models/ControlNetPreprocessor/depth_anything_v2`.
 - **Open the layout saved in a picture:** **From a picture** (under Prompts) brings back the boxes, Summary and size of a picture you made earlier. Drop such a picture on the canvas as a reference image and it offers the same.
 - **Load the prompt** that is in txt2img back into the editor; **autosave** keeps the last session in the browser.
-- **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **Keep my boxes when LoRA Forge sends** (under Scenes) to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
+- **Receives layouts from LoRA Forge:** its Caption tab can send a layout (and the picture under it) straight into this tab. The layout is saved under `JSONscenes/LoRA Forge/` and replaces whatever is in the editor (undo brings the old one back). Tick **Keep my boxes when LoRA Forge sends or makes boxes** (under Scenes) to keep the boxes you drew yourself: each send then replaces only the last send's boxes, which are tagged *sent* in the box list. Use it to hold a title or a main character in place while the rest changes. Duplicating a sent box makes the copy yours. LoRA Forge's own **Keep LoRA** and **Keep characters** switches leave the loaded LoRA (Extra and its trigger words) and the loaded characters (their caption lines and boxes) in place.
 - **Save JSON / Load JSON** keep layouts in the extension's `JSONscenes/` folder (subfolders allowed); Load opens the Windows Open dialog there.
 - **Panel templates:** `JSONscenes/Templates/` has 15 multi-panel page layouts (2 to 5 panels) and 12 dreamy collage layouts (3 to 6 vignettes with soft, cloud-edged openings in mist and light). Each names its boxes and says where they sit; fill in the `[FILL IN ...]` parts.
 - A **Thing-o-Matic** look: night blue with sunset accents and one red Send button. The side panel keeps Summary open and puts Boxes / Cast in tabs.

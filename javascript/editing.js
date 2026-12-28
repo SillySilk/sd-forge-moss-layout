@@ -213,6 +213,24 @@ function mlMergeSent(items, oldW, oldH, incoming, newW, newH, keep = (it) => !it
     return [...kept, ...added];
 }
 
+// The boxes after LoRA Forge read a layout's text again: its text boxes take the place of the old
+// ones, the other shown boxes keep everything but a caption it cleaned, hidden boxes stay as they are.
+function mlMergeRecheck(items, checked) {
+    const others = checked.filter((it) => it.label !== "text");
+    const texts = checked.filter((it) => it.label === "text").map((it) => ({ ...it, tags: [...(it.tags || [])], sent: true }));
+    const out = [];
+    let placed = false;
+    for (const { id, ...it } of items) {
+        if (it.hidden) out.push(it);
+        else if (it.label !== "text") out.push({ ...it, caption: (others.shift() || it).caption });
+        else if (!placed) {
+            out.push(...texts);
+            placed = true;
+        }
+    }
+    return placed ? out : [...out, ...texts];
+}
+
 // A box moved and scaled along with the canvas, so it keeps its place in the picture.
 function mlScaleBox(bbox, oldW, oldH, newW, newH) {
     const sx = newW / oldW;

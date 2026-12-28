@@ -284,12 +284,23 @@ onUiLoaded(() => {
     const loadJsonBtn = h("button", { type: "button", class: "ml-load-json" }, ["Load JSON"]);
     // a send from LoRA Forge either replaces everything or keeps the boxes drawn here
     const keepMineInput = h("input", { type: "checkbox", id: "ml-keep-mine" });
-    const keepMineRow = h("div", { class: "ml-row ml-keep-mine", title: "On: a send from LoRA Forge replaces only the boxes from the last send. Boxes you drew here stay, so a title or a main character stays put." }, [
-        keepMineInput, h("label", { for: "ml-keep-mine" }, ["Keep my boxes when LoRA Forge sends"])]);
+    const keepMineRow = h("div", { class: "ml-row ml-keep-mine", title: "On: a send from LoRA Forge, or Boxes from picture, replaces only the boxes that came that way last time. Boxes you drew here stay, so a title or a main character stays put." }, [
+        keepMineInput, h("label", { for: "ml-keep-mine" }, ["Keep my boxes when LoRA Forge sends or makes boxes"])]);
     const loadImageBtn = h("button", { type: "button", class: "ml-load-image", title: "Trace boxes over an image; takes its resolution" }, ["Load Image"]);
     const clearImageBtn = h("button", { type: "button", class: "ml-clear-image", disabled: "" }, ["Clear Image"]);
     const fromT2IBtn = h("button", { type: "button", class: "ml-from-t2i", title: "Use txt2img's finished image (the selected one, else the latest) as the reference image" }, ["From txt2img"]);
     const fromI2IBtn = h("button", { type: "button", class: "ml-from-i2i", title: "Use img2img's input image (the left one) as the reference image; if it is empty, img2img's result" }, ["From img2img"]);
+    // LoRA Forge, installed on this PC, finds and describes what is in the reference image
+    const boxesBtn = h("button", { type: "button", class: "ml-boxes-make", disabled: "", title: "Needs a reference image and the LoRA Forge app. Finds the people, objects and text in the picture, boxes them and describes them. Your loaded LoRA stays; undo brings the old layout back" }, ["Boxes from picture"]);
+    const recheckBtn = h("button", { type: "button", class: "ml-boxes-recheck", disabled: "", title: "Read the writing in the picture again, close up, and fix the text boxes. Everything else stays" }, ["Recheck text"]);
+    const boxesStop = h("button", { type: "button", class: "ml-boxes-stop ml-hidden" }, ["Stop"]);
+    const omitInputs = [["style", "Style"], ["color", "Color"], ["lighting", "Lighting"], ["background", "Background"], ["text", "Text"], ["characters", "Physical features"]].map(([value, label]) => {
+        const input = h("input", { type: "checkbox", value });
+        return { input, el: h("label", {}, [input, label]) };
+    });
+    const boxesCanvas = h("select", { class: "ml-boxes-canvas", title: "Auto looks at the picture first and decides" }, [["auto", "Auto"], ["single", "Single"], ["multi_panel", "Panels"], ["collage", "Collage"]].map(([value, label]) => h("option", { value }, [label])));
+    const boxesThink = h("input", { type: "checkbox" });
+    const boxesMsg = h("div", { class: "ml-char-msg ml-boxes-msg", role: "status" });
     const imageOpacity = h("input", { type: "range", class: "ml-image-opacity", min: "0", max: "100", step: "1", value: "100", disabled: "", title: "Image opacity (preview only)" });
 
     const dialogInput = h("textarea", { class: "ml-dialog-input", placeholder: "Compiled Prompt or Layout Draft", spellcheck: "false" });
@@ -784,12 +795,17 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         charCards,
         charNewCharBtn,
     ]);
-    // image, files and size: one box in the drawer under the canvas (built further down)
+    // image, files and size: one box in the left column (built further down)
     const drawerPart = h("div", { class: "ml-section ml-drawer-part" }, [
         h("div", { class: "ml-subhead" }, ["Reference image"]),
         h("div", { class: "ml-row" }, [loadImageBtn, clearImageBtn, fromT2IBtn, fromI2IBtn]),
         h("div", { class: "ml-row" }, [h("label", {}, ["Opacity"]), imageOpacity]),
         h("div", { class: "ml-hint" }, ["Or drop / paste (Ctrl+V) an image onto the canvas."]),
+        h("div", { class: "ml-subhead" }, ["Boxes from the picture"]),
+        h("div", { class: "ml-row" }, [boxesBtn, recheckBtn, boxesStop]),
+        boxesMsg,
+        h("div", { class: "ml-row ml-boxes-opts" }, [h("span", { class: "ml-fld-label" }, ["Leave out"]), ...omitInputs.map((o) => o.el)]),
+        h("div", { class: "ml-row ml-boxes-opts" }, [h("label", {}, ["Picture is", boxesCanvas]), h("label", { title: "It first notes every character and piece of text, then places the boxes from its notes. Slower" }, [boxesThink, "Think first"])]),
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
         keepMineRow,
@@ -809,29 +825,34 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // the stage sits in a frame; zooming and panning stay inside it
     const frame = h("div", { class: "ml-frame" }, [stage]);
 
-    // ----- Image & Files: a drawer under the canvas, closed until opened -----
+    // ----- Image & Files: a column on the left, there only while it is open; its button is under the canvas -----
 
-    const drawerFold = h("button", { type: "button", class: "ml-drawer-fold", "aria-expanded": "false" });
-    const drawerHead = h("div", { class: "ml-drawer-head" }, [h("h2", { class: "ml-drawer-title" }, ["Image & Files"]), h("span", { class: "ml-drawer-sub" }, ["reference image · scenes · prompts · size"]), drawerFold]);
+    const drawerBtn = h("button", { type: "button", class: "ml-drawer-btn", "aria-controls": "ml-drawer", title: "Reference image, boxes from a picture, scenes, prompts and size" }, ["Image & Files"]);
+    const drawerClose = h("button", { type: "button", class: "ml-drawer-close", title: "Close", "aria-label": "Close Image & Files" }, ["\u00D7"]);
+    const drawerHead = h("div", { class: "ml-drawer-head" }, [h("h2", { class: "ml-drawer-title" }, ["Image & Files"]), drawerClose]);
     const drawerBody = h("div", { class: "ml-side ml-drawer-body" }, [drawerPart]);
-    const drawer = h("section", { class: "ml-drawer ml-drawer-closed" }, [drawerHead, drawerBody]);
+    const drawer = h("section", { id: "ml-drawer", class: "ml-drawer ml-drawer-closed" }, [drawerHead, drawerBody]);
     let drawerOpen = storeGet("ml-drawer-open") === "1";
 
     function setDrawerOpen(open) {
         drawerOpen = open;
         drawer.classList.toggle("ml-drawer-closed", !open);
-        drawerFold.setAttribute("aria-expanded", String(open));
-        drawerFold.textContent = open ? "Hide ▾" : "Open ▸";
+        drawerBtn.classList.toggle("ml-drawer-btn-on", open);
+        drawerBtn.setAttribute("aria-expanded", String(open));
         storeSet("ml-drawer-open", open ? "1" : "0");
         fitStage();
     }
-    drawerHead.addEventListener("click", () => setDrawerOpen(!drawerOpen));
+    drawerBtn.addEventListener("click", () => setDrawerOpen(!drawerOpen));
+    drawerClose.addEventListener("click", () => {
+        setDrawerOpen(false);
+        drawerBtn.focus();
+    });
 
     // shown over the canvas when a reference image turns out to hold another layout
     const offerBtn = h("button", { type: "button", class: "ml-offer-open" }, ["Open its layout"]);
     const offerClose = h("button", { type: "button", class: "ml-offer-close", title: "Dismiss", "aria-label": "Dismiss" }, ["\u00D7"]);
     const offerBar = h("div", { class: "ml-offer ml-hidden", role: "status" }, [h("span", {}, ["This picture holds a layout."]), offerBtn, offerClose]);
-    canvasSection.append(frame, drawer, offerBar);
+    canvasSection.append(frame, drawerBtn, offerBar);
 
     // LoRA picker, mirroring the txt2img LoRA tab's cards
     const loraSearch = h("input", { type: "text", class: "ml-lora-search", placeholder: "Search..." });
@@ -853,7 +874,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const SCENE_API = "/moss_layout/scenes";
     let currentScene = ""; // path of the last scene loaded or saved, offered as the Save name
 
-    const root = h("div", { class: "ml-root" }, [canvasSection, side, modal, loraModal, imageInput, pictureInput, charImportInput]);
+    const root = h("div", { class: "ml-root" }, [drawer, canvasSection, side, modal, loraModal, imageInput, pictureInput, charImportInput]);
 
     tab.textContent = "";
     tab.appendChild(root);
@@ -1214,6 +1235,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const bgEl = h("img", { class: "ml-bg", alt: "", draggable: "false" });
     let bgFile = null; // the loaded reference image, sent to img2img
     let depthBusy = false; // a depth map is being made
+    let boxesBusy = false; // LoRA Forge is looking at a picture
 
     function setBackground(file, url) {
         if (bgEl.src.startsWith("blob:")) URL.revokeObjectURL(bgEl.src);
@@ -1225,6 +1247,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         clearImageBtn.disabled = !file;
         imageOpacity.disabled = !file;
         sendDepth.disabled = !file || depthBusy;
+        boxesBtn.disabled = recheckBtn.disabled = !file || boxesBusy;
     }
 
     // preview only; the image sent to img2img stays untouched
@@ -1325,6 +1348,27 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // stock Forge Neo keeps no list of its canvases, so there only the result can be read
     fromI2IBtn.addEventListener("click", () => loadBackgroundFromUrl(img2imgInputSrc() || gallerySrc("img2img"), fromI2IBtn));
     fromT2IBtn.addEventListener("click", () => loadBackgroundFromUrl(gallerySrc("txt2img"), fromT2IBtn));
+
+    function openThisTab() {
+        const tabButton = Array.from(gradioApp().querySelectorAll("#tabs button")).find((b) => b.textContent.trim() === "MOSS Layout");
+        if (tabButton) tabButton.click();
+    }
+
+    // beside the other send buttons under a finished picture
+    for (const name of ["txt2img", "img2img"]) {
+        const next = document.getElementById(`${name}_send_to_extras`);
+        if (!next) continue;
+        const btn = h("button", { type: "button", id: `${name}_send_to_moss_layout`, class: `${next.className} ml-send-here`, title: "Send image to the MOSS Layout tab as its reference image.", "aria-label": "Send image to MOSS Layout" });
+        btn.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="6.5" y="7" width="5" height="10"/><rect x="14" y="7" width="3.5" height="5"/></svg>';
+        btn.addEventListener("click", () => {
+            const src = gallerySrc(name);
+            if (!src) return; // no picture yet, as with the other send buttons
+            loadBackgroundFromUrl(src, name === "txt2img" ? fromT2IBtn : fromI2IBtn);
+            openThisTab();
+        });
+        next.after(btn);
+    }
 
     // ----- drop / paste an image onto the canvas -----
 
@@ -1488,13 +1532,13 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
 
     // ----- canvas sizing -----
 
-    // the stage fills the space the Image & Files drawer leaves
+    // the stage fills the space above the Image & Files button
     const FRAME_GAP = 12; // .ml-frame's bottom margin
     function fitStage() {
         const cs = getComputedStyle(canvasSection);
         const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
         const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-        const reserve = drawer.offsetHeight || 44;
+        const reserve = drawerBtn.offsetHeight || 34;
         const cw = Math.max(1, canvasSection.clientWidth - padX);
         const ch = Math.max(1, canvasSection.clientHeight - padY - FRAME_GAP - reserve);
         const ratio = state.width / state.height;
@@ -1508,7 +1552,6 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         frame.style.height = hgt + "px";
         stage.style.width = w + "px";
         stage.style.height = hgt + "px";
-        drawer.style.width = Math.min(canvasSection.clientWidth - padX, Math.max(w, 360)) + "px";
         clampPan();
         resetView();
     }
@@ -2003,7 +2046,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         top.append(h("span", { class: "ml-item-num", title: item.hidden ? "Hidden: not in the prompt" : "Item number in the prompt" }, [item.hidden ? "off" : `#${itemNumber(item)}`]));
         top.append(...radios);
-        if (item.sent) top.append(h("span", { class: "ml-item-sent", title: "Sent from LoRA Forge: the next send replaces this box. Duplicate it to keep a copy." }, ["sent"]));
+        if (item.sent) top.append(h("span", { class: "ml-item-sent", title: "From LoRA Forge: the next send, or Boxes from picture, replaces this box. Duplicate it to keep a copy." }, ["sent"]));
 
         const remove = h("button", { type: "button", class: "ml-remove", title: "Remove" }, ["\u00D7"]);
         remove.addEventListener("click", () => removeItem(item.id));
@@ -2518,6 +2561,15 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     if (window.ResizeObserver) new ResizeObserver(fitStage).observe(canvasSection);
 
     // ----- inbox: a layout sent from another app (LoRA Forge), saved to JSONscenes first -----
+    // a layout's main caption and Extra, with the LoRA loaded here and its trigger words kept
+    function withLoadedLora(draft) {
+        const old = state.summary;
+        return {
+            caption: mlPrependTriggerLine(draft.summary.caption, mlLoadedTriggers(old.extra, old.caption, knownTriggers())), // fields.js
+            extra: [old.extra.trim(), draft.extra || ""].filter(Boolean).join("\n"),
+        };
+    }
+
     let inboxBusy = false;
     async function checkInbox() {
         if (inboxBusy) return;
@@ -2530,12 +2582,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             const data = await sceneRequest(`/file?path=${encodeURIComponent(pending.scene)}`);
             const draft = mlDecompilePrompt(data.content, NaN, NaN);
             const old = state.summary;
-            let caption = draft.summary.caption;
-            let extra = draft.extra || "";
-            if (pending.keep_lora) {
-                caption = mlPrependTriggerLine(caption, mlLoadedTriggers(old.extra, old.caption, knownTriggers())); // fields.js
-                extra = [old.extra.trim(), extra].filter(Boolean).join("\n");
-            }
+            let { caption, extra } = pending.keep_lora ? withLoadedLora(draft) : { caption: draft.summary.caption, extra: draft.extra || "" };
             if (pending.keep_characters) caption = mlKeepCharacterLines(caption, old.caption); // characters.js
             const abbrs = [...charState.characters.map((c) => c.abbr), ...mlCharacterLines(old.caption).map((l) => l.slice(1, l.indexOf(")")))];
             const keep = (it) => (keepMineInput.checked && !it.sent) || (pending.keep_characters && mlIsCharacterBox(it, abbrs));
@@ -2547,8 +2594,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 const blob = await (await fetch(pending.image)).blob();
                 setBackground(blob, URL.createObjectURL(blob));
             } else setBackground(null);
-            const tabButton = Array.from(gradioApp().querySelectorAll("#tabs button")).find((b) => b.textContent.trim() === "MOSS Layout");
-            if (tabButton) tabButton.click();
+            openThisTab();
             promptMessage(`Loaded ${data.path} from LoRA Forge`);
         } catch (e) {
             console.error("[MOSS Layout] inbox:", e);
@@ -2557,6 +2603,87 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             inboxBusy = false;
         }
     }
+    // ----- boxes from the reference image, made by LoRA Forge in the background -----
+    function boxesMessage(text, isError = false) {
+        boxesMsg.textContent = text;
+        boxesMsg.classList.toggle("ml-char-error", isError);
+    }
+
+    function setBoxesBusy(busy) {
+        boxesBusy = busy;
+        boxesBtn.disabled = recheckBtn.disabled = busy || !bgFile;
+        boxesStop.classList.toggle("ml-hidden", !busy);
+        boxesStop.disabled = false;
+    }
+
+    async function boxesRequest(path = "", body) {
+        const res = await fetch(`/moss_layout/boxes${path}`, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (res.status === 404) throw new Error("restart Forge to finish installing this button");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+        return data;
+    }
+
+    // the boxes are placed by their share of the picture, so the size set here stays
+    function applyBoxes(layout) {
+        const draft = mlDecompilePrompt(JSON.stringify(layout), NaN, NaN);
+        const { width, height } = state;
+        const made = draft.items.map((it) => ({ ...it, bbox: mlScaleBox(it.bbox, draft.width, draft.height, width, height) }));
+        const items = mlMergeSent(state.items, width, height, made, width, height, (it) => keepMineInput.checked && !it.sent);
+        const { caption, extra } = withLoadedLora(draft);
+        selectedId = null;
+        loadDraft({ ...draft, width, height, summary: { ...draft.summary, caption }, extra, items });
+    }
+
+    function applyRecheck(layout) {
+        const draft = mlDecompilePrompt(JSON.stringify(layout), NaN, NaN);
+        selectedId = null;
+        const { width, height, summary } = state;
+        const meta = summary.meta.trim();
+        loadDraft({ width, height, summary: { ...summary, meta: meta ? [meta] : [], caption: draft.summary.caption }, extra: summary.extra, items: mlMergeRecheck(state.items, draft.items) });
+    }
+
+    async function makeBoxes(recheck) {
+        if (boxesBusy || !bgFile || (recheck && !validate())) return;
+        const file = bgFile;
+        const sent = recheck ? JSON.stringify(buildJson(true)) : "";
+        setBoxesBusy(true);
+        boxesMessage("Making room for LoRA Forge…");
+        try {
+            const { id } = await boxesRequest("", {
+                image: await readDataUrl(file),
+                omit: omitInputs.filter((o) => o.input.checked).map((o) => o.input.value),
+                canvas: boxesCanvas.value,
+                think: boxesThink.checked,
+                ...(recheck ? { recheck: buildJson(true) } : {}),
+            });
+            let s;
+            do {
+                await new Promise((r) => setTimeout(r, 1000));
+                s = await boxesRequest();
+                if (s.id !== id) throw new Error("another run took its place");
+                if (s.running) boxesMessage(s.line);
+            } while (s.running);
+            if (s.error === "stopped") return boxesMessage("Stopped. Nothing was changed.");
+            if (s.error) throw new Error(s.error);
+            if (bgFile !== file) throw new Error("the picture was changed meanwhile, so its boxes were not loaded");
+            if (recheck && JSON.stringify(buildJson(true)) !== sent) throw new Error("the layout was changed meanwhile, so it was left alone");
+            (recheck ? applyRecheck : applyBoxes)(s.layout);
+            const missed = s.unplaced ? ` ${s.unplaced} piece(s) of text could not be placed.` : "";
+            boxesMessage((recheck ? "Text rechecked." : `Boxed ${s.layout.items.length} thing(s).`) + missed);
+        } catch (e) {
+            boxesMessage(`${recheck ? "Couldn't recheck the text" : "Couldn't make the boxes"}: ${e.message}`, true);
+        } finally {
+            setBoxesBusy(false);
+        }
+    }
+    boxesBtn.addEventListener("click", () => makeBoxes(false));
+    recheckBtn.addEventListener("click", () => makeBoxes(true));
+    boxesStop.addEventListener("click", () => {
+        boxesStop.disabled = true;
+        boxesRequest("/stop", {}).catch((e) => boxesMessage(`Couldn't stop: ${e.message}`, true));
+    });
+
     keepMineInput.checked = storeGet("ml-keep-mine") === "1";
     keepMineInput.addEventListener("change", () => storeSet("ml-keep-mine", keepMineInput.checked ? "1" : "0"));
     setInterval(checkInbox, 3000);

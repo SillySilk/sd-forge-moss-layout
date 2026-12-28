@@ -8,7 +8,7 @@ const ctx = vm.createContext({});
 // a top-level class is a global binding in the browser but not a context property here, so expose it
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "fields.js"), "utf8"), ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "editing.js"), "utf8") + "\nglobalThis.MlHistory = MlHistory;", ctx);
-const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout, mlMergeSent, mlScaleBox, mlPlacementClash } = ctx;
+const { MlHistory, mlResizeBox, mlMoveBox, mlFixBox, mlSnap16, mlSnapOffset, mlSnapTargets, mlSavedLayout, mlBlankLayout, mlMergeSent, mlMergeRecheck, mlScaleBox, mlPlacementClash } = ctx;
 const eq = (a, b, msg) => assert.deepStrictEqual(Array.from(a), b, msg);
 
 // ----- history -----
@@ -226,6 +226,17 @@ eq(mlScaleBox([1000, 0, 1024, 24], 1024, 1024, 512, 512), [496, 0, 512, 16], "ne
     const saved = mlSavedLayout(JSON.stringify({ width: 512, height: 512, items: [{ ...box, hidden: true }, box] }));
     assert.strictEqual(saved.items[0].hidden, true);
     assert.strictEqual("hidden" in saved.items[1], false);
+}
+
+// ----- text read again by LoRA Forge -----
+{
+    const at = (label, caption, more = {}) => ({ id: caption, label, caption, text: "", tags: [], bbox: [0, 0, 64, 64], ...more });
+    const checked = [at("character", "a man"), at("text", "a sign", { text: '"OPEN"' }), at("object", "a car")].map(({ id, ...it }) => it);
+    const mine = [at("character", 'a man by "OPNE"', { tags: ["tall"] }), at("object", "a tree", { hidden: true }), at("text", "old"), at("text", "gone"), at("object", "a car", { sent: true })];
+    const out = mlMergeRecheck(mine, checked);
+    eq(out.map((it) => it.caption), ["a man", "a tree", "a sign", "a car"], "text swapped in place, the rest kept");
+    eq([out[0].tags, out[1].hidden, out[2].sent, out[3].sent], [["tall"], true, true, true]);
+    eq(mlMergeRecheck([mine[0]], checked.slice(0, 2)).map((it) => it.caption), ["a man", "a sign"], "first text goes last");
 }
 
 console.log("editing.js: all assertions passed");
