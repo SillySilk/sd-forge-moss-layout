@@ -102,6 +102,20 @@ class ReduceTests(unittest.TestCase):
         head = json.loads(r.prompt.split("\n")[0])["summary"]["caption"]
         self.assertEqual(head, "inkstyle, soft wash\nred roses")
 
+    def test_trigger_that_opens_a_sentence(self):
+        summary = {"caption": "Ink Wash Drawing Of a garden with tulips <lora:ink:1>"}
+        r = run(layout([ROSES, TULIPS], "", summary), paint(100, 600, 400, 900), triggers=["Ink Wash Drawing Of "])
+        self.assertEqual(json.loads(r.prompt.split("\n")[0])["summary"]["caption"], "Ink Wash Drawing Of red roses")
+        self.assertIn("<lora:ink:1>", r.prompt)
+
+    def test_trigger_next_to_the_tag_in_extra(self):
+        r = run(layout([ROSES], "\ninkstyle, misty <lora:ink:1>"), paint(100, 600, 400, 900), triggers=["inkstyle"])
+        self.assertTrue(r.prompt.endswith("\ninkstyle <lora:ink:1>"))
+
+    def test_trigger_inside_another_word_is_not_kept(self):
+        r = run(layout([ROSES], "\n<lora:ink:1>", {"caption": "a drinking fountain"}), paint(100, 600, 400, 900), triggers=["ink"])
+        self.assertEqual(json.loads(r.prompt.split("\n")[0])["summary"]["caption"], "red roses")
+
     def test_parentheses_and_other_text_survive(self):
         r = run(layout([item('rosé "Eden" (climbing)', 0, 500, 500, 1000, text="Ünï", tags=["red"])]), paint(100, 600, 400, 900))
         self.assertIn("\\(climbing\\)", r.prompt)

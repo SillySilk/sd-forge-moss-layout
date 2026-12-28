@@ -95,14 +95,22 @@ def _to_canvas(box, region, out_size):
 
 
 def _kept_triggers(caption: str, triggers) -> str:
-    """The LoRA trigger words the main caption holds, in the caption's order."""
-    known = {w.strip().lower() for t in triggers for w in t.split(",")} - {""}
-    found = []
-    for w in re.split(r"[,\n]", _NET_RE.sub("", caption)):
-        w = w.strip()
-        if w.lower() in known and w not in found:
-            found.append(w)
-    return ", ".join(found)
+    """The LoRA trigger words the main caption holds, in the caption's order, ready to go before the box captions.
+
+    A trigger may stand alone ("ink wash, a park") or open a sentence ("Ink Wash Drawing Of a park")."""
+    text = _NET_RE.sub("", caption)
+    spans = []
+    for word in {w.strip() for t in triggers for w in t.split(",")} - {""}:
+        pattern = r"\s+".join(map(re.escape, word.split()))
+        m = re.search(rf"(?<!\w){pattern}(?!\w)", text, re.IGNORECASE)
+        if m:
+            spans.append(m.span())
+    spans = [s for s in sorted(spans) if not any(o != s and o[0] <= s[0] and s[1] <= o[1] for o in spans)]
+    if not spans:
+        return ""
+    # a phrase that ran on into the sentence runs on into the box caption too
+    runs_on = re.match(r"[ \t]+\w", text[spans[-1][1] :])
+    return ", ".join(text[x:y] for x, y in spans) + (" " if runs_on else "\n")
 
 
 def global_tags(prompt: str) -> list[str]:
@@ -138,12 +146,14 @@ def reduce_prompt(prompt: str, mask, region, out_size, triggers=()) -> Result:
     summary = dict(root["summary"])
     captions = "\n".join(_NET_RE.sub("", it["caption"]).strip() for it in items)
     words = _kept_triggers(summary["caption"], triggers)
-    summary["caption"] = f"{words}\n{captions}" if words else captions
+    summary["caption"] = words + captions
     if "canvas" in summary and tuple(region) != (0, 0, w, h):
         summary["canvas"] = "single"  # a crop shows one part, not the page
 
     text = json.dumps({**root, "summary": summary, "items": items}, ensure_ascii=False, separators=(",", ":"))
+    # LoRAs are nearly always outside the boxes: those tags always stay, with any trigger words typed next to them
     tags = _NET_RE.findall(before + root["summary"]["caption"] + after)
-    if tags:
-        text += "\n" + " ".join(tags)
+    outside = " ".join([_kept_triggers(after, triggers).strip(), *tags]).strip()
+    if outside:
+        text += "\n" + outside
     return Result(text.replace(_OPEN, "\\(").replace(_CLOSE, "\\)"), "reduced", used)
