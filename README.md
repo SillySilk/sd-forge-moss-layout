@@ -43,7 +43,9 @@ model picked in its Setup. Its box captioning does the work, in the background; 
 - **Recheck text** reads the writing in the picture again and fixes only the text boxes.
 - Your LoRA and its trigger words stay, and so does the size you set. Tick **Keep my boxes** (under Scenes) to keep the boxes you drew.
 - Forge unloads its picture model first to make room, so the next image starts slower. If you press Generate meanwhile, it waits its turn.
-- People are described, not named.
+- **Ask who the people are** (on by default): once it has found the people, it shows them numbered on the picture. Pick a character
+  list and say who each one is. Named people go by their initials in their boxes and bring their saved description and tags; anyone
+  left Unknown is described from the picture. It never guesses a name. While it waits, Generate waits too.
 
 ## What it adds over the built-in JSON Builder
 

@@ -278,6 +278,12 @@ class BoxesBody(BaseModel):
     canvas: str = "auto"
     think: bool = False
     recheck: dict | None = None  # a layout whose text is read again, instead of a new layout
+    who: bool = False  # stop to ask who the people found are
+
+
+class WhoBody(BaseModel):
+    id: int
+    picks: dict[str, dict]  # {"1": {"abbr", "name", "description"} or {"unknown": "unknown man"}}
 
 
 def boxes_api(_demo: gr.Blocks, app: FastAPI):
@@ -286,13 +292,21 @@ def boxes_api(_demo: gr.Blocks, app: FastAPI):
     @app.post(base)
     def start_boxes(body: BoxesBody):
         try:
-            return {"id": BOXES.start(opts.moss_layout_lora_forge_dir, read_image(body.image), body.omit, body.canvas, body.think, body.recheck)}
+            return {"id": BOXES.start(opts.moss_layout_lora_forge_dir, read_image(body.image), body.omit, body.canvas, body.think, body.recheck, body.who)}
         except (BoxesError, DepthError) as e:  # DepthError: the picture could not be read
             raise HTTPException(status_code=400, detail=str(e))
 
     @app.get(base)
     def boxes_status():
         return BOXES.status()
+
+    @app.post(f"{base}/who")
+    def name_people(body: WhoBody):
+        try:
+            BOXES.answer(body.id, body.picks)
+        except BoxesError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"ok": True}
 
     @app.post(f"{base}/stop")
     def stop_boxes():

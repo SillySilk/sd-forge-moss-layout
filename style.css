@@ -2036,3 +2036,86 @@ button.ml-remove:hover {
 .ml-root .ml-invalid.ml-invalid::placeholder {
     color: #fff3e2;
 }
+
+/* ----- who's who ----- */
+
+.ml-dialog.ml-who-dialog {
+    flex-direction: row;
+    width: min(1100px, 100%);
+    height: auto;
+    max-height: 100%;
+    padding: 20px;
+}
+
+.ml-who-picture {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+}
+
+.ml-who-frame {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+}
+
+.ml-who-frame img {
+    max-width: 100%;
+    max-height: calc(100vh - 100px);
+}
+
+.ml-who-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 3px solid var(--ml-gold);
+}
+
+.ml-who-box span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    min-width: 24px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    background: var(--ml-gold);
+    color: var(--ml-dark);
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 24px;
+    text-align: center;
+}
+
+.ml-who-side {
+    flex: 0 0 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.ml-root .ml-who-go {
+    flex: 1 1 0;
+    background: var(--button-primary-background-fill);
+    color: var(--button-primary-text-color);
+}
+
+.ml-root .ml-who-stop {
+    border-color: var(--border-color-primary);
+}
+
+.ml-who-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.ml-who-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ml-who-row select {
+    width: 100%;
+}

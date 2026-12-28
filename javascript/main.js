@@ -300,6 +300,7 @@ onUiLoaded(() => {
     });
     const boxesCanvas = h("select", { class: "ml-boxes-canvas", title: "Auto looks at the picture first and decides" }, [["auto", "Auto"], ["single", "Single"], ["multi_panel", "Panels"], ["collage", "Collage"]].map(([value, label]) => h("option", { value }, [label])));
     const boxesThink = h("input", { type: "checkbox" });
+    const boxesWho = h("input", { type: "checkbox" });
     const boxesMsg = h("div", { class: "ml-char-msg ml-boxes-msg", role: "status" });
     const imageOpacity = h("input", { type: "range", class: "ml-image-opacity", min: "0", max: "100", step: "1", value: "100", disabled: "", title: "Image opacity (preview only)" });
 
@@ -806,6 +807,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         boxesMsg,
         h("div", { class: "ml-row ml-boxes-opts" }, [h("span", { class: "ml-fld-label" }, ["Leave out"]), ...omitInputs.map((o) => o.el)]),
         h("div", { class: "ml-row ml-boxes-opts" }, [h("label", {}, ["Picture is", boxesCanvas]), h("label", { title: "It first notes every character and piece of text, then places the boxes from its notes. Slower" }, [boxesThink, "Think first"])]),
+        h("div", { class: "ml-row ml-boxes-opts" }, [h("label", { title: "When it has found the people, it stops and shows them numbered on the picture, so you can say who each one is from a character list. Off: everyone is described from the picture" }, [boxesWho, "Ask who the people are"])]),
         h("div", { class: "ml-subhead" }, ["Scenes"]),
         h("div", { class: "ml-row ml-prompt-btns" }, [saveJsonBtn, loadJsonBtn]),
         keepMineRow,
@@ -874,7 +876,28 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     const SCENE_API = "/moss_layout/scenes";
     let currentScene = ""; // path of the last scene loaded or saved, offered as the Save name
 
-    const root = h("div", { class: "ml-root" }, [drawer, canvasSection, side, modal, loraModal, imageInput, pictureInput, charImportInput]);
+    // who's who: the people LoRA Forge found, named from a character list while it waits
+    const whoPicture = h("div", { class: "ml-who-picture" });
+    const whoFile = h("select", { class: "ml-who-file" });
+    const whoRows = h("div", { class: "ml-who-rows" });
+    const whoMsg = h("div", { class: "ml-char-msg", role: "status" });
+    const whoGo = h("button", { type: "button", class: "ml-who-go" }, ["Continue"]);
+    const whoStop = h("button", { type: "button", class: "ml-who-stop", title: "Stop making boxes. Nothing is changed" }, ["Stop"]);
+    const whoModal = h("div", { class: "ml-modal ml-hidden" }, [
+        h("div", { class: "ml-dialog ml-who-dialog", role: "dialog", "aria-label": "Who's who" }, [
+            whoPicture,
+            h("div", { class: "ml-who-side" }, [
+                h("div", { class: "ml-subhead" }, ["Who's who"]),
+                h("div", { class: "ml-hint" }, ["Say who each numbered person is, or leave them Unknown to have them described from the picture."]),
+                h("label", { class: "ml-who-row" }, [h("span", {}, ["Character list"]), whoFile]),
+                whoRows,
+                whoMsg,
+                h("div", { class: "ml-row" }, [whoGo, whoStop]),
+            ]),
+        ]),
+    ]);
+
+    const root = h("div", { class: "ml-root" }, [drawer, canvasSection, side, modal, loraModal, whoModal, imageInput, pictureInput, charImportInput]);
 
     tab.textContent = "";
     tab.appendChild(root);
@@ -2483,7 +2506,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     // Ctrl+V with an image on the clipboard: the tab is open, no window is up, and the focus is not in a text field
     document.addEventListener("paste", (ev) => {
         if (!root.isConnected || root.offsetParent === null) return;
-        if (!modal.classList.contains("ml-hidden") || !loraModal.classList.contains("ml-hidden")) return;
+        if (!modal.classList.contains("ml-hidden") || !loraModal.classList.contains("ml-hidden") || !whoModal.classList.contains("ml-hidden")) return;
         const t = ev.target;
         if (!(t === document.body || root.contains(t)) || isTyping(t)) return;
         const file = [...(ev.clipboardData?.items ?? [])].filter((it) => it.kind === "file").map((it) => it.getAsFile()).find(isImageFile);
@@ -2511,7 +2534,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             ev.preventDefault();
             return;
         }
-        if (!modal.classList.contains("ml-hidden") || !loraModal.classList.contains("ml-hidden")) return;
+        if (!modal.classList.contains("ml-hidden") || !loraModal.classList.contains("ml-hidden") || !whoModal.classList.contains("ml-hidden")) return;
         const t = ev.target;
         if (!(t === document.body || root.contains(t)) || isTyping(t)) return;
         const ctrl = ev.ctrlKey || ev.metaKey;
@@ -2625,10 +2648,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
     }
 
     // the boxes are placed by their share of the picture, so the size set here stays
-    function applyBoxes(layout) {
+    function applyBoxes(layout, picked) {
         const draft = mlDecompilePrompt(JSON.stringify(layout), NaN, NaN);
         const { width, height } = state;
-        const made = draft.items.map((it) => ({ ...it, bbox: mlScaleBox(it.bbox, draft.width, draft.height, width, height) }));
+        const made = mlTagNamed(draft.items, picked, ML_MAX_TAGS).map((it) => ({ ...it, bbox: mlScaleBox(it.bbox, draft.width, draft.height, width, height) }));
         const items = mlMergeSent(state.items, width, height, made, width, height, (it) => keepMineInput.checked && !it.sent);
         const { caption, extra } = withLoadedLora(draft);
         selectedId = null;
@@ -2643,6 +2666,91 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         loadDraft({ width, height, summary: { ...summary, meta: meta ? [meta] : [], caption: draft.summary.caption }, extra: summary.extra, items: mlMergeRecheck(state.items, draft.items) });
     }
 
+    // ask who the people are; gives { picks, picked, file }, or null when stopped. `watch` ends it when the run does
+    function askWho(people, watch) {
+        whoPicture.textContent = "";
+        whoPicture.appendChild(h("div", { class: "ml-who-frame" }, [
+            h("img", { src: bgEl.src, alt: "" }),
+            ...people.filter((p) => p.box).map((p) => {
+                const [x1, y1, x2, y2] = p.box.map((v) => v * 100);
+                return h("div", { class: "ml-who-box", style: { left: `${x1}%`, top: `${y1}%`, width: `${x2 - x1}%`, height: `${y2 - y1}%` } }, [h("span", {}, [String(p.n)])]);
+            }),
+        ]));
+        let characters = [];
+        const selects = people.map(() => h("select", {}));
+        whoRows.textContent = "";
+        people.forEach((p, i) => whoRows.appendChild(h("label", { class: "ml-who-row" }, [h("span", {}, [`${p.n}. ${p.name}`]), selects[i]])));
+        const say = (text, isError = false) => {
+            whoMsg.textContent = text;
+            whoMsg.classList.toggle("ml-char-error", isError);
+        };
+        const fill = () => selects.forEach((sel) => {
+            sel.textContent = "";
+            sel.appendChild(h("option", { value: "" }, ["Unknown"]));
+            for (const kind of ["man", "woman"]) sel.appendChild(h("option", { value: `unknown ${kind}` }, [`Unknown ${kind}`]));
+            characters.forEach((c, i) => sel.appendChild(h("option", { value: `#${i}` }, [`(${c.abbr}) ${c.name}`])));
+        });
+        const openList = async () => {
+            const name = whoFile.value;
+            characters = [];
+            say("");
+            fill();
+            if (!name) return;
+            try {
+                const data = await charRequest(`/file?name=${encodeURIComponent(name)}`);
+                if (whoFile.value !== name) return; // another list was picked meanwhile
+                characters = data.characters;
+                fill();
+            } catch (e) {
+                say(e.message, true);
+            }
+        };
+        whoFile.textContent = "";
+        whoFile.appendChild(h("option", { value: "" }, ["Choose character list"]));
+        fill();
+        say("");
+        charRequest("/files").then(({ files }) => {
+            for (const f of files) whoFile.appendChild(h("option", { value: f }, [f]));
+            // only a list that is already open in Cast is chosen for you, so no personal names show by themselves
+            if (charState.file && files.includes(charState.file)) whoFile.value = charState.file;
+            return openList();
+        }).catch((e) => say(e.message, true));
+
+        openThisTab();
+        whoModal.classList.remove("ml-hidden");
+        whoGo.focus();
+        return new Promise((resolve) => {
+            const close = (answer) => {
+                clearInterval(timer);
+                whoModal.classList.add("ml-hidden");
+                whoPicture.textContent = "";
+                whoGo.onclick = whoStop.onclick = whoFile.onchange = null;
+                resolve(answer);
+            };
+            const timer = setInterval(async () => {
+                if (!(await watch())) close(null);
+            }, 5000);
+            whoFile.onchange = openList;
+            whoStop.onclick = () => {
+                boxesStop.click();
+                close(null);
+            };
+            whoGo.onclick = () => {
+                const picks = {};
+                const picked = [];
+                people.forEach((p, i) => {
+                    const v = selects[i].value;
+                    if (!v) return;
+                    if (!v.startsWith("#")) return void (picks[p.n] = { unknown: v });
+                    const c = characters[Number(v.slice(1))];
+                    picks[p.n] = { abbr: c.abbr, name: c.name, description: c.description };
+                    if (!picked.includes(c)) picked.push(c);
+                });
+                close({ picks, picked, file: whoFile.value });
+            };
+        });
+    }
+
     async function makeBoxes(recheck) {
         if (boxesBusy || !bgFile || (recheck && !validate())) return;
         const file = bgFile;
@@ -2655,20 +2763,39 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
                 omit: omitInputs.filter((o) => o.input.checked).map((o) => o.input.value),
                 canvas: boxesCanvas.value,
                 think: boxesThink.checked,
+                who: boxesWho.checked,
                 ...(recheck ? { recheck: buildJson(true) } : {}),
             });
             let s;
+            let who = { picked: [], file: "" };
             do {
                 await new Promise((r) => setTimeout(r, 1000));
                 s = await boxesRequest();
                 if (s.id !== id) throw new Error("another run took its place");
                 if (s.running) boxesMessage(s.line);
+                if (s.who) {
+                    const waiting = () => boxesRequest().then((now) => now.id === id && !!now.who, () => true); // one lost answer isn't the end
+                    try {
+                        const answer = await askWho(s.who, waiting);
+                        if (!answer) continue; // stopped: the next look says so
+                        who = answer;
+                        await boxesRequest("/who", { id, picks: answer.picks });
+                    } catch (e) {
+                        boxesRequest("/stop", {}).catch(() => {}); // or it would wait for names, and Generate for it
+                        throw e;
+                    }
+                }
             } while (s.running);
             if (s.error === "stopped") return boxesMessage("Stopped. Nothing was changed.");
             if (s.error) throw new Error(s.error);
             if (bgFile !== file) throw new Error("the picture was changed meanwhile, so its boxes were not loaded");
             if (recheck && JSON.stringify(buildJson(true)) !== sent) throw new Error("the layout was changed meanwhile, so it was left alone");
-            (recheck ? applyRecheck : applyBoxes)(s.layout);
+            if (recheck) applyRecheck(s.layout);
+            else {
+                // the Cast tab shows who is in which box, so open the list the names came from
+                if (who.picked.length && charState.file !== who.file && editingAbbr === null) await openCharFile(who.file);
+                applyBoxes(s.layout, who.picked);
+            }
             const missed = s.unplaced ? ` ${s.unplaced} piece(s) of text could not be placed.` : "";
             boxesMessage((recheck ? "Text rechecked." : `Boxed ${s.layout.items.length} thing(s).`) + missed);
         } catch (e) {
@@ -2684,6 +2811,8 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         boxesRequest("/stop", {}).catch((e) => boxesMessage(`Couldn't stop: ${e.message}`, true));
     });
 
+    boxesWho.checked = storeGet("ml-boxes-who") !== "0";
+    boxesWho.addEventListener("change", () => storeSet("ml-boxes-who", boxesWho.checked ? "1" : "0"));
     keepMineInput.checked = storeGet("ml-keep-mine") === "1";
     keepMineInput.addEventListener("change", () => storeSet("ml-keep-mine", keepMineInput.checked ? "1" : "0"));
     setInterval(checkInbox, 3000);

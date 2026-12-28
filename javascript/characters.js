@@ -42,6 +42,15 @@ function mlIsCharacterBox(item, abbrs) {
     return item.label === "character" && !item.sent;
 }
 
+// boxes made from a picture: each box that names a picked character gets that character's tags
+function mlTagNamed(items, picked, max) {
+    return items.map((it) => {
+        if (it.label !== "character") return it;
+        const mine = picked.filter((c) => c.tags?.length && mlCaptionHas(it.caption || "", c.abbr));
+        return mine.length ? { ...it, tags: mine.reduce((tags, c) => mlMergeList(tags, c.tags, max), it.tags || []) } : it;
+    });
+}
+
 // a box's tags without those of characters its caption no longer names; what a character
 // still in the caption also has, and anything no character has, stays. Case is ignored.
 function mlDropAbsentTags(caption, tags, characters) {

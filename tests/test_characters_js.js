@@ -6,6 +6,7 @@ const vm = require("node:vm");
 
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "characters.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "javascript", "fields.js"), "utf8"), ctx);
 const { mlCaptionLine, mlCaptionHas, mlAppendCharacter, mlAddAbbr, mlDropAbsentTags, mlCharacterLines, mlKeepCharacterLines, mlIsCharacterBox } = ctx;
 
 const c = { abbr: "MR", name: "Mira Reed", description: "green scarf" };
@@ -51,5 +52,18 @@ assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "(MR) waving"
 assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "a woman", sent: true }, ["MR"]), false, "the last picture's own people go");
 assert.strictEqual(mlIsCharacterBox({ label: "character", caption: "a woman" }, []), true, "drawn by hand");
 assert.strictEqual(mlIsCharacterBox({ label: "object", caption: "a tree" }, ["MR"]), false);
+
+
+// people named in a picture get their saved tags, on their own boxes only
+{
+    const mira = { abbr: "MR", tags: ["freckles", "Jacket"] };
+    const items = [
+        { label: "character", caption: "(MR) rides a bicycle", tags: ["jacket"] },
+        { label: "character", caption: "an unknown man", tags: [] },
+        { label: "object", caption: "Panel 1: (MR) waves", tags: [] },
+    ];
+    const out = ctx.mlTagNamed(items, [mira, { abbr: "OB" }], 10);
+    assert.deepStrictEqual(Array.from(out, (it) => Array.from(it.tags)), [["jacket", "freckles"], [], []]);
+}
 
 console.log("characters.js: all assertions passed");
