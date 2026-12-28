@@ -25,7 +25,8 @@ if mode.endswith("bad"):
 if not any(a.startswith("--recheck=") for a in args):  # LoRA Forge says this whether or not it gets an answer
     found = args[2] + ".cast.json"
     json.dump([{"n": 1, "name": "Man", "bbox": [0, 50, 100, 200]}, {"n": 2, "name": "Dog", "bbox": None}], open(found, "w"))
-    print("CANVAS 200 400", flush=True); print("[Layout] WHO_IS_WHO " + found, flush=True)
+    print("CANVAS 200 400", flush=True); print("CANVAS 1 1", flush=True)
+    print("[Layout] WHO_IS_WHO " + (args[1] + ".elsewhere"), flush=True)  # as if read from the picture: the path is not used
     said = sys.stdin.readline() if "--who" in args else ""
 print("[Layout] could not find where this text is: OPEN", flush=True)
 draft = {"args": args[3:]}
@@ -97,6 +98,14 @@ class JobTests(unittest.TestCase):
         s = self.wait()
         self.assertEqual((s["error"], s["who"]), ("", None))
         self.assertEqual(s["layout"]["said"], {"1": mira, "2": {"unknown": "unknown woman"}})
+
+    def test_signal_without_people_is_ignored(self):
+        with mock.patch.object(self.job, "_ask_page") as ask, mock.patch.object(lf.os.path, "isfile", lambda p: not p.endswith(".cast.json")):
+            self.job.start(self.folder("ok"), Image.new("RGB", (8, 8)), who=True)
+            time.sleep(1)
+            self.job.stop()
+            self.wait()
+        ask.assert_not_called()
 
     def test_stop_while_waiting_for_names(self):
         self.ask()

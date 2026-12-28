@@ -16,7 +16,7 @@ OMIT = ("style", "color", "lighting", "background", "text", "characters")
 CANVASES = ("auto", "single", "multi_panel", "collage")
 HELPER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "lora_forge_run.py")
 UNPLACED = "could not find where this text is"  # LoRA Forge's log line for words it read but could not box
-WHO_IS_WHO = "[Layout] WHO_IS_WHO "  # then the path of a file with the people it found; it waits for one line on stdin
+WHO_IS_WHO = "[Layout] WHO_IS_WHO "  # the people it found are in <out>.cast.json; it waits for one line on stdin
 UNKNOWNS = ("unknown man", "unknown woman")
 PAGE_GONE = 180  # seconds without the page asking how it goes, while it waits for names; a tab in the background asks once a minute
 ITEM_KEYS = ("label", "caption", "bbox", "text", "tags")  # a layout holds nothing else as LoRA Forge sees it
@@ -142,7 +142,7 @@ class BoxesJob:
                 cmd.append(f"--recheck={current}")
             if who:
                 cmd.append("--who")
-            code, tail, unplaced = self._follow(cmd, folder, who)
+            code, tail, unplaced = self._follow(cmd, folder, out + ".cast.json" if who else "")
             if self._stopped:
                 error = "stopped"
             elif code == 0 and os.path.isfile(out):
@@ -167,6 +167,7 @@ class BoxesJob:
         """Show the people found to the page and give its answer to LoRA Forge, which waits meanwhile."""
         with open(path, encoding="utf-8") as f:
             found = json.load(f)
+        os.remove(path)  # asked once
         sides = (canvas * 2) or (1, 1, 1, 1)
         people = [{"n": p["n"], "name": p["name"], "box": [v / s for v, s in zip(p["bbox"], sides)] if p.get("bbox") and canvas else None} for p in found]
         with self._lock:
@@ -185,22 +186,24 @@ class BoxesJob:
         self._proc.stdin.write(self._answer + "\n")
         self._proc.stdin.flush()
 
-    def _follow(self, cmd, folder, who):
+    def _follow(self, cmd, folder, cast):
+        """`cast` is where LoRA Forge writes the people it found, or "" to never ask. Its log can hold words read
+        from the picture, so a log line only says when to look there, never where."""
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         with self._lock:
             if self._stopped:
                 return 1, [], 0
-            self._proc = subprocess.Popen(cmd, cwd=folder, env=clean_env(), stdin=subprocess.PIPE if who else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            self._proc = subprocess.Popen(cmd, cwd=folder, env=clean_env(), stdin=subprocess.PIPE if cast else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                           text=True, encoding="utf-8", errors="replace", creationflags=flags)
         tail, unplaced, canvas = deque(maxlen=40), 0, ()
         try:
             for line in self._proc.stdout:
-                if line.startswith("CANVAS "):
+                if not canvas and line.startswith("CANVAS "):  # the helper's first line
                     canvas = tuple(map(int, line.split()[1:3]))
                     continue
                 if line.startswith(WHO_IS_WHO):
-                    if who:  # else the helper has answered already: nobody is named
-                        self._ask_page(line[len(WHO_IS_WHO):].strip(), canvas)
+                    if cast and os.path.isfile(cast):  # without `cast` the helper has answered already: nobody is named
+                        self._ask_page(cast, canvas)
                     continue
                 tail.append(line)
                 unplaced += UNPLACED in line
