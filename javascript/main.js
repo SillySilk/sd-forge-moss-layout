@@ -1709,10 +1709,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             const box = canvasRefs.get(item.id);
             if (box?.caption) box.caption.value = item.caption;
             const row = listRefs.get(item.id);
-            if (row?.captionInput) {
-                row.captionInput.value = item.caption;
-                autoGrow(row.captionInput);
-            }
+            row?.showCaption();
             recordHistory();
             dropAbsentCharacterLists(item);
         });
@@ -1734,10 +1731,10 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
             recordHistory(`${field}:${item.id}`);
             const ref = listRefs.get(item.id);
             if (!ref) return;
-            const inp = field === "caption" ? ref.captionInput : ref.textInput;
-            if (inp && document.activeElement !== inp) {
-                inp.value = ta.value;
-                autoGrow(inp);
+            if (field === "caption") ref.showCaption();
+            else if (ref.textInput && document.activeElement !== ref.textInput) {
+                ref.textInput.value = ta.value;
+                autoGrow(ref.textInput);
             }
         });
         if (field === "caption") ta.addEventListener("change", () => dropAbsentCharacterLists(item));
@@ -2122,16 +2119,39 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         top.append(...fieldBtns, hide, remove);
         row.appendChild(top);
 
-        const caption = h("textarea", { class: "ml-item-caption", placeholder: "caption", rows: "1", value: item.caption });
-        caption.addEventListener("input", () => {
-            item.caption = caption.value;
-            recordHistory(`caption:${item.id}`);
-            autoGrow(caption);
-            const ref = canvasRefs.get(item.id);
-            if (ref && document.activeElement !== ref.caption) ref.caption.value = caption.value;
-        });
-        caption.addEventListener("change", () => dropAbsentCharacterLists(item));
-        row.appendChild(caption);
+        // a character's caption is written in three parts; the box on the canvas shows it whole
+        const caption = h("textarea", { class: "ml-item-caption", placeholder: "caption", rows: "1" });
+        const parts = { doing: caption };
+        const isCharacter = item.label === "character";
+        const showCaption = () => {
+            const said = isCharacter ? mlSplitCaption(item.caption) : { doing: item.caption }; // characters.js
+            for (const [key, el] of Object.entries(parts)) {
+                if (document.activeElement === el) continue; // not under the user's cursor
+                el.value = said[key];
+                autoGrow(el);
+            }
+        };
+        if (isCharacter) {
+            const targets = h("datalist", { id: `ml-look-${item.id}` });
+            parts.expression = h("input", { type: "text", placeholder: "happy, brows raised, wide smile" });
+            parts.looking = h("input", { type: "text", placeholder: "another character, a thing, or the viewer", list: targets.id });
+            parts.looking.addEventListener("focus", () => targets.replaceChildren(...mlLookTargets(state.items, item).map((value) => h("option", { value }))));
+            caption.placeholder = "who they are and what they do, hold or touch";
+            const field = (label, ...els) => h("label", { class: "ml-item-part" }, [h("span", { class: "ml-fld-label" }, [label]), ...els]);
+            row.append(field("Doing", caption), field("Expression", parts.expression), field("Looking at", parts.looking, targets));
+        } else row.appendChild(caption);
+        for (const [key, el] of Object.entries(parts)) {
+            el.addEventListener("input", () => {
+                item.caption = isCharacter ? mlJoinCaption({ doing: caption.value, expression: parts.expression.value, looking: parts.looking.value }) : caption.value;
+                recordHistory(`${key}:${item.id}`);
+                autoGrow(el);
+                const ref = canvasRefs.get(item.id);
+                if (ref && document.activeElement !== ref.caption) ref.caption.value = item.caption;
+            });
+            el.addEventListener("change", () => dropAbsentCharacterLists(item));
+            el.addEventListener("blur", showCaption); // as it will be split next time
+        }
+        showCaption();
         const clash = h("div", { class: "ml-clash", role: "status" });
         row.appendChild(clash);
         row.append(...fieldPanels);
@@ -2176,7 +2196,7 @@ It is moved to the characters/deleted folder, so it can be put back by hand.`)) 
         });
         row.appendChild(nums);
 
-        listRefs.set(item.id, { row, captionInput: caption, textInput, numInputs, fieldEditors, clash });
+        listRefs.set(item.id, { row, captionInput: caption, showCaption, textInput, numInputs, fieldEditors, clash });
         return row;
     }
 

@@ -104,3 +104,49 @@ function mlDropAbsentTags(caption, tags, characters) {
     }
     return tags.filter((v) => !drop.has(v.toLowerCase()) || keep.has(v.toLowerCase()));
 }
+
+// ----- a character box's caption as three fields: doing, expression, looking at -----
+// The prompt has one caption per box, so the fields are views of it: "(WS) waves. Expression: happy,
+// brows raised. Looking at (JB). Left side of the image." LoRA Forge writes captions the same way.
+const ML_EXPRESSION = /(^|\s)Expression:\s*(.*?)(?:[.!?]+(?=\s|$)|(?=\n)|$)/;
+const ML_LOOKING = /(^|[.!?)>"'\u201D\u2019\]]\s+|\n)Looking\s+(?![^.!?\n]*,\s*(?:he|she|they|it)\b)(.*?)(?:[.!?]+(?=\s|$)|(?=\n)|$)/;
+const ML_LOOK_WAY = /^(?:at|to|toward|towards|up|upward|upwards|down|downward|downwards|away|off|out|into|over|straight|ahead|forward|directly|sideways|left|right|back)\b/i;
+// where the box sits, which LoRA Forge puts last
+const ML_PLACE_END = /(^|[.!?)]\s+)((?:Fills the whole image|[A-Z][^.!?]*\bof the image\b[^.!?]*)\.\s*)$/;
+
+function mlSplitCaption(caption) {
+    let doing = String(caption || "");
+    const out = { expression: "", looking: "" };
+    for (const [key, find] of [["expression", ML_EXPRESSION], ["looking", ML_LOOKING]]) {
+        const m = doing.match(find);
+        if (!m || !m[2].trim()) continue;
+        out[key] = m[2].trim();
+        const before = doing.slice(0, m.index) + m[1];
+        const after = doing.slice(m.index + m[0].length);
+        doing = after.trim() ? before + after.replace(/^[^\S\n]+/, "") : before.trimEnd();
+    }
+    out.looking = out.looking.replace(/^at\s+/i, "");
+    return { doing, ...out };
+}
+
+function mlJoinCaption({ doing, expression, looking }) {
+    // one sentence each, or the caption could not be split again
+    const one = (s) => String(s || "").trim().replace(/[.!?]+$/, "").replace(/[.!?]+\s+/g, ", ").replace(/\s+/g, " ").trim();
+    const face = one(expression).replace(/^Expression:\s*/i, "");
+    const at = one(looking).replace(/^looking\s+/i, "");
+    const added = [face && `Expression: ${face}.`, at && `Looking ${ML_LOOK_WAY.test(at) ? at : `at ${at}`}.`].filter(Boolean).join(" ");
+    if (!added) return String(doing || "");
+    const text = String(doing || "").trim();
+    const place = text.match(ML_PLACE_END);
+    let head = place ? (text.slice(0, place.index) + place[1]).trim() : text;
+    // "(WS)" or a LoRA tag alone is no sentence, so it takes no full stop
+    if (head.replace(/\([A-Za-z0-9]{1,5}\)|<lora:[^>]*>/g, "").trim() && !/[.!?]["'\u201D\u2019)]*$/.test(head)) head += ".";
+    return [head, added, place ? place[2].trim() : ""].filter(Boolean).join(" ");
+}
+
+// who a character can look at: how the other shown character boxes start, "(WS)" or "Woman1", and the viewer
+function mlLookTargets(items, item) {
+    const names = items.filter((it) => it !== item && it.label === "character" && !it.hidden)
+        .map((it) => (it.caption || "").trim().match(/^(?:\([A-Za-z0-9]{1,5}\)|[A-Z][a-z]+\d+)/)?.[0]).filter(Boolean);
+    return [...new Set(names), "the viewer"];
+}

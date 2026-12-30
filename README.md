@@ -59,6 +59,9 @@ model picked in its Setup. Its box captioning does the work, in the background; 
   (Shift keeps the shape), snapping with guide lines (Alt for free movement), a width/height swap.
 - **The layout follows the size:** change the width, height or shape and the boxes move and scale with the picture.
 - **Hide a box** without deleting it (**Hide** in the list, or the crossed-out eye on the box). It stays in the layout and in Save JSON but is left out of the prompt, so you can try a scene with and without something.
+- **Doing, Expression, Looking at:** a character box in the list has these three fields. They are written into its caption as
+  "Expression: ..." and "Looking at ...", and a caption that already has them is split into the fields. **Looking at** suggests the
+  other characters by their initials. The box on the canvas shows the whole caption.
 - **A warning when words fight the box:** "on the left" in the caption of a box on the right gets a ⚠, because MOSS may follow the words. It only warns; you can still send.
 - **Size follows txt2img** until you set one by hand; a marker says which, and **Follow txt2img** resumes.
 - **A new picture starts clean:** the old picture's boxes and captions go, in one undo step. **Keep** (in **Image & Files**) says what stays:

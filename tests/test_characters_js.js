@@ -99,4 +99,29 @@ assert.strictEqual(mlIsCharacterBox({ label: "object", caption: "a tree" }, ["MR
     assert.deepStrictEqual(kept([box("character", "(MR) waves", { sent: true })], []), [], "the last run's own find");
     assert.deepStrictEqual(kept([], []), ["MR"], "only a line in the caption");
 }
+
+// ----- a character's caption as fields -----
+{
+    const { mlSplitCaption, mlJoinCaption, mlLookTargets } = ctx;
+    const split = (t) => ({ ...mlSplitCaption(t) });
+    const sent = "(MR) leans on (LO). Expression: joyful, brows raised, eyes closed. Looking at (LO). Left side of the image, from top to bottom.";
+    assert.deepStrictEqual(split(sent), { doing: "(MR) leans on (LO). Left side of the image, from top to bottom.", expression: "joyful, brows raised, eyes closed", looking: "(LO)" });
+    for (const t of [sent, "", "(MR)", "(MR) waves", "(MR) <lora:mira:0.8> waves.\nA second line.", "Expression: calm.",
+        "(MR) Expression: calm. Looking down at the cup.", "Man1 sits. Looking off to the left. Fills the whole image.", "(MR) Looking at the viewer."])
+        assert.strictEqual(mlJoinCaption(mlSplitCaption(t)), t, `round trip: ${t}`);
+
+    const join = (doing, expression, looking) => mlJoinCaption({ doing, expression, looking });
+    assert.strictEqual(join("(MR) waves", "happy", "(LO)"), "(MR) waves. Expression: happy. Looking at (LO).");
+    assert.strictEqual(join("(MR)", "", "the viewer"), "(MR) Looking at the viewer.");
+    assert.strictEqual(join("(MR) waves ", "", ""), "(MR) waves ", "left as typed");
+    assert.strictEqual(join("(MR) waves", "Shocked. Mouth open.", "looking up at the sky."), "(MR) waves. Expression: Shocked, Mouth open. Looking up at the sky.");
+    assert.strictEqual(split(join("(MR) waves", "Shocked. Mouth open.", "")).expression, "Shocked, Mouth open");
+    assert.strictEqual(split("Looking at (LO), she waves.").looking, "", "an ordinary sentence stays whole");
+    assert.strictEqual(split("(MR) is looking at (LO).").doing, "(MR) is looking at (LO).");
+    assert.strictEqual(split("(MR) waves. Looking at (LO). Then, she sits.").looking, "(LO)");
+
+    const boxes = ["(MR) waves", "Woman1 sits", "(LO) stands", "a dog"].map((caption) => ({ label: "character", caption }));
+    boxes.push({ label: "character", caption: "(HD)", hidden: true }, { label: "object", caption: "(OB) sign" });
+    assert.deepStrictEqual(Array.from(mlLookTargets(boxes, boxes[0])), ["Woman1", "(LO)", "the viewer"]);
+}
 console.log("characters.js: all assertions passed");

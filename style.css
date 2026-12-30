@@ -515,6 +515,17 @@ button.ml-remove:hover {
     width: 100%;
 }
 
+.ml-item-part {
+    display: grid;
+    grid-template-columns: 78px 1fr;
+    align-items: center;
+    gap: 6px;
+}
+
+.ml-root .ml-item-part input[type="text"] {
+    width: 100%;
+}
+
 .ml-item-nums {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
